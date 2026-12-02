@@ -3,6 +3,18 @@
   "updated_at": "2026-11-22",
   "items": [
     {
+      "id": "Version 1.2.05",
+      "title": "Actualizacion 1.2.05",
+      "body": "Se ha actualizado la base de Modrinth app a la version 0.23.6, para mas informacion sobre las mejoras base consultar el repositorio oficial de Modrinth app",
+      "date": "2026-12-01"
+    },
+    {
+      "id": "Version 1.2.04",
+      "title": "Actualizacion 1.2.04",
+      "body": "Se realizaron cambios menores en la interfaz, ademas de añadir la pestaña sobre el launcher en configuracion y la opcion de buscar actualizaciones manualmente.",
+      "date": "2026-11-24"
+    },
+    {
       "id": "Version 1.2.03",
       "title": "Actualizacion 1.2.03",
       "body": "Hemos renovado el estilo de interfaz en los botones y en las secciones de los mods para que siga el tema sakura.",
