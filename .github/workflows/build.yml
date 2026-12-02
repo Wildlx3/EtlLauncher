@@ -1,4 +1,4 @@
-name: Build EternalLauncher (experimental)
+name: Compilar EternalLauncher (experimental)
 
 on:
   push:
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: 'Publish a private GitHub Release after the build succeeds'
+        description: 'Publicar una Release experimental de GitHub tras compilar correctamente'
         type: boolean
         required: false
         default: false
@@ -29,12 +29,12 @@ on:
 permissions:
   contents: read
 
-# Discord Application ID is a public identifier, never a bot token.
-# Use the approved EternalLauncher ID by default; an Actions variable can override it.
+# El ID de aplicación de Discord es público; nunca es un token de bot.
+# Se usa el ID aprobado de Eternal por defecto; una variable de Actions puede reemplazarlo.
 env:
   ETERNAL_DISCORD_CLIENT_ID: ${{ vars.ETERNAL_DISCORD_CLIENT_ID || '1269391023797436426' }}
-  MODRINTH_TAG: v0.23.5
-  MODRINTH_COMMIT: e30eb38e77566cbca6502dad93142d5ba892cd87
+  MODRINTH_TAG: v0.23.6
+  MODRINTH_COMMIT: d2b51cbd4c179635d1fdb3a4ef8d16a92d67f542
 
 concurrency:
   group: eternallauncher-${{ github.event_name }}-${{ github.ref }}
@@ -42,36 +42,44 @@ concurrency:
 
 jobs:
   validate:
+    name: Validar versiones y ejecutar pruebas
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       eternal_version: ${{ steps.eternal.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Descargar repositorio de Eternal
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Configurar Node.js para las pruebas
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.15.0'
-      - name: Read EternalLauncher version
+      - name: Leer versión de Eternal y base fija de Modrinth
         id: eternal
         run: |
           version="$(node -p "require('./branding/eternal-version.json').version")"
           if [[ ! "$version" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]]; then
-            echo 'Invalid EternalLauncher version.'
+            echo 'Versión de EternalLauncher no válida.'
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - run: node --test
-      - name: Require main for publication
+          echo "Eternal v$version | Base fija de Modrinth $MODRINTH_TAG ($MODRINTH_COMMIT)"
+          echo "- Versión de Eternal: **v$version**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Base fija de Modrinth: **$MODRINTH_TAG** (commit $MODRINTH_COMMIT)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Ejecutar pruebas automatizadas
+        run: node --test
+      - name: Comprobar que la publicación se realiza desde main
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         run: |
           if [[ "$GITHUB_REF" != 'refs/heads/main' ]]; then
-            echo 'Release publication requires the main branch.'
+            echo 'La publicación requiere la rama main.'
             exit 1
           fi
 
   build:
+    name: Compilar instalador de Windows
     needs: validate
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
@@ -80,12 +88,12 @@ jobs:
       upstream_sha: ${{ steps.upstream.outputs.sha }}
     timeout-minutes: 120
     steps:
-      - name: Checkout EternalLauncher patch repository
+      - name: Descargar repositorio de parches de Eternal
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - name: Select reviewed upstream or scheduled candidate
+      - name: Seleccionar versión de Modrinth (base fija o candidata programada)
         id: upstream
         shell: pwsh
         run: |
@@ -93,101 +101,103 @@ jobs:
           $sha = $env:MODRINTH_COMMIT
           if ($env:GITHUB_EVENT_NAME -eq 'schedule') {
             $refs = git ls-remote --tags --sort=-version:refname https://github.com/modrinth/code.git 'refs/tags/v*'
-            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect Modrinth release tags.' }
+            if ($LASTEXITCODE -ne 0) { throw 'No se pudieron consultar las etiquetas de Modrinth.' }
             $latest = $refs | Where-Object { $_ -match '^([0-9a-f]{40})\s+refs/tags/v\d+\.\d+\.\d+$' } | Select-Object -First 1
-            if (!$latest) { throw 'No stable Modrinth release tag found.' }
+            if (!$latest) { throw 'No se encontró una etiqueta estable de Modrinth.' }
             $sha, $ref = $latest -split '\s+'
             $tag = $ref.Substring('refs/tags/'.Length)
-            # Prefer the underlying commit when the tag is annotated.
+            # Si la etiqueta es anotada, usar el commit al que apunta.
             $peeled = $refs | Where-Object { $_.EndsWith("`t${ref}^{}") } | Select-Object -First 1
             if ($peeled) { $sha = ($peeled -split '\s+')[0] }
           }
           if ($tag -cnotmatch '^v\d+\.\d+\.\d+$' -or $sha -cnotmatch '^[0-9a-f]{40}$') {
-            throw 'Invalid upstream source reference.'
+            throw 'Referencia del código de Modrinth no válida.'
           }
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "sha=$sha" >> $env:GITHUB_OUTPUT
-          Write-Host "Selected Modrinth $tag at $sha"
+          Write-Host "Versión de Modrinth seleccionada para esta compilación - $tag (commit $sha)"
+          "- Base de Modrinth seleccionada para esta compilación: **$tag**" >> $env:GITHUB_STEP_SUMMARY
+          "- Commit exacto de Modrinth: $sha" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Avoid rebuilding unchanged upstream version
+      - name: Comprobar caché de compilación de Modrinth ${{ steps.upstream.outputs.tag }}
         id: cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .build-marker/completed.txt
           key: eternallauncher-win-v3-${{ steps.upstream.outputs.sha }}-${{ hashFiles('patches/**', '.github/workflows/build.yml', 'branding/**') }}
 
-      - name: Fetch official source
+      - name: Descargar código oficial de Modrinth ${{ steps.upstream.outputs.tag }}
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         env:
           UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
         run: |
           git init upstream
-          if ($LASTEXITCODE -ne 0) { throw 'Could not initialize upstream checkout.' }
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo inicializar el repositorio de Modrinth.' }
           git -C upstream fetch --depth 1 --no-tags https://github.com/modrinth/code.git "$env:UPSTREAM_SHA"
-          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the selected Modrinth commit.' }
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo descargar el commit seleccionado de Modrinth.' }
           git -C upstream checkout --detach FETCH_HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Could not check out the selected Modrinth commit.' }
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo cambiar al commit seleccionado de Modrinth.' }
           $actual = git -C upstream rev-parse HEAD
-          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:UPSTREAM_SHA) { throw 'Unexpected Modrinth source commit.' }
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:UPSTREAM_SHA) { throw 'El commit de Modrinth no coincide con el esperado.' }
 
-      - name: Apply guarded customization
+      - name: Aplicar personalizaciones con comprobaciones
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: python patches/patch_launcher.py
 
-      - name: Apply Sakura branding, logo and pink theme
+      - name: Aplicar marca Sakura, logotipo y tema rosa
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         env:
           ETERNAL_UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
         run: python patches/brand_launcher.py
 
-      - name: Remove Hosting, add Eternal welcome and configure Discord Rich Presence
+      - name: Ocultar Hosting, añadir bienvenida y configurar Discord Rich Presence
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: python patches/eternal_features.py
 
-      - name: Check Discord Rich Presence application ID
+      - name: Comprobar ID de aplicación de Discord Rich Presence
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           if ($env:ETERNAL_DISCORD_CLIENT_ID) {
             if ($env:ETERNAL_DISCORD_CLIENT_ID -notmatch '^[0-9]{17,20}$') {
-              throw 'ETERNAL_DISCORD_CLIENT_ID must be a 17-20 digit Discord Application ID.'
+              throw 'ETERNAL_DISCORD_CLIENT_ID debe ser un ID de aplicación de Discord de 17 a 20 dígitos.'
             }
-            Write-Host 'Discord Rich Presence will use the configured EternalLauncher application.'
+            Write-Host 'Discord Rich Presence usará la aplicación configurada de EternalLauncher.'
           } else {
-            Write-Host 'No custom Discord application ID configured; Discord Rich Presence is disabled to avoid using the official Modrinth identity.'
+            Write-Host 'No hay un ID de aplicación personalizado; Discord Rich Presence queda desactivado para evitar usar la identidad oficial de Modrinth.'
           }
 
-      - name: Configure Eternal wallpaper and remote news
+      - name: Configurar fondo de Eternal y noticias remotas
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: python patches/wallpaper_news_launcher.py
 
-      - name: Install Sakura default and OLED-black menu modes
+      - name: Instalar modos de menú Sakura y OLED
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: python patches/sakura_themes.py
 
-      - name: Polish running buttons, skin focus and profile sidebar
+      - name: Pulir botones de ejecución, selección de skins y panel de perfil
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: python patches/ui_polish.py
 
-      - name: Disable optional telemetry and remote error reports
+      - name: Desactivar telemetría opcional e informes de errores remotos
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: python patches/privacy_launcher.py
 
-      - name: Setup Node.js
+      - name: Configurar Node.js
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: upstream/.nvmrc
 
-      - name: Setup pnpm
+      - name: Configurar pnpm
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         working-directory: upstream
@@ -195,17 +205,17 @@ jobs:
           corepack enable
           pnpm --version
 
-      - name: Locate pnpm store
+      - name: Localizar almacenamiento de pnpm
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         id: pnpm-store
         working-directory: upstream
         shell: pwsh
         run: |
           $store = pnpm store path
-          if ($LASTEXITCODE -ne 0) { throw 'Could not locate pnpm store' }
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo localizar el almacenamiento de pnpm' }
           "path=$store" >> $env:GITHUB_OUTPUT
 
-      - name: Reuse pnpm downloads between builds
+      - name: Reutilizar descargas de pnpm
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         id: pnpm-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -215,38 +225,38 @@ jobs:
           restore-keys: |
             eternal-pnpm-win-
 
-      - name: Setup Rust
+      - name: Comprobar Rust
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         working-directory: upstream
         shell: pwsh
         run: rustc --version
 
-      - name: Set up Java for launcher helpers
+      - name: Configurar Java para las utilidades del launcher
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Reuse compiled Rust dependencies
+      - name: Reutilizar dependencias compiladas de Rust
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: upstream -> target
 
-      - name: Install frontend dependencies
+      - name: Instalar dependencias de la interfaz
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         working-directory: upstream
         shell: pwsh
         run: |
           $start = Get-Date
           pnpm --filter '@modrinth/app...' install --frozen-lockfile
-          if ($LASTEXITCODE -ne 0) { throw 'pnpm install failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'Falló la instalación con pnpm' }
           $duration = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
-          "- pnpm dependency install: **$duration seconds**" >> $env:GITHUB_STEP_SUMMARY
-          "- pnpm cache hit: ${{ steps.pnpm-cache.outputs.cache-hit }}" >> $env:GITHUB_STEP_SUMMARY
+          "- Instalación de dependencias con pnpm: **$duration segundos**" >> $env:GITHUB_STEP_SUMMARY
+          "- Caché de pnpm encontrada: ${{ steps.pnpm-cache.outputs.cache-hit }}" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Generate Sakura app icons (including Windows .ico)
+      - name: Generar iconos Sakura (incluido .ico de Windows)
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         working-directory: upstream
         shell: pwsh
@@ -254,22 +264,22 @@ jobs:
           $iconPath = 'apps/app/icons/icon.ico'
           $originalHash = if (Test-Path $iconPath) { (Get-FileHash $iconPath -Algorithm SHA256).Hash } else { '' }
           pnpm --filter @modrinth/app tauri icon "$env:GITHUB_WORKSPACE/branding/logo.png" --output "$env:GITHUB_WORKSPACE/upstream/apps/app/icons"
-          if ($LASTEXITCODE -ne 0) { throw 'Tauri icon generation failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'Falló la generación de iconos con Tauri' }
           foreach ($requiredIcon in @($iconPath, 'apps/app/icons/128x128.png', 'apps/app/icons/128x128@2x.png')) {
-            if (!(Test-Path $requiredIcon)) { throw "Icon generation failed: $requiredIcon missing" }
-            if ((Get-Item $requiredIcon).Length -lt 500) { throw "Generated icon is unexpectedly small: $requiredIcon" }
+            if (!(Test-Path $requiredIcon)) { throw "Falló la generación de iconos: falta $requiredIcon" }
+            if ((Get-Item $requiredIcon).Length -lt 500) { throw "El icono generado es demasiado pequeño: $requiredIcon" }
           }
           $generatedHash = (Get-FileHash $iconPath -Algorithm SHA256).Hash
-          if ($generatedHash -eq $originalHash) { throw 'Generated Windows icon is still identical to upstream Modrinth icon' }
-          Write-Host "Verified Sakura Windows icon generated: $generatedHash"
+          if ($generatedHash -eq $originalHash) { throw 'El icono de Windows generado sigue siendo idéntico al de Modrinth' }
+          Write-Host "Icono Sakura de Windows generado y verificado: $generatedHash"
 
-      - name: Configure official Modrinth build environment
+      - name: Configurar entorno oficial de compilación de Modrinth
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $source = 'upstream/packages/app-lib/.env.prod'
           $destination = 'upstream/packages/app-lib/.env'
-          if (!(Test-Path $source)) { throw "Missing upstream production environment template: $source" }
+          if (!(Test-Path $source)) { throw "Falta la plantilla de entorno de producción de Modrinth: $source" }
           Copy-Item -LiteralPath $source -Destination $destination -Force
           $required = @(
             'MODRINTH_API_URL',
@@ -282,23 +292,23 @@ jobs:
           )
           foreach ($key in $required) {
             if (!(Select-String -Path $destination -Pattern "^$key\s*=" -Quiet)) {
-              throw "Production environment template does not define $key"
+              throw "La plantilla de producción no define $key"
             }
           }
-          Write-Host 'Official production environment file prepared; required keys found.'
+          Write-Host 'Archivo de entorno oficial preparado; se encontraron las claves requeridas.'
 
-      - name: Build Tauri NSIS installer
+      - name: Compilar instalador Tauri NSIS con Modrinth ${{ steps.upstream.outputs.tag }}
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         working-directory: upstream
         shell: pwsh
         run: |
           $start = Get-Date
           pnpm --filter @modrinth/app tauri build --bundles nsis
-          if ($LASTEXITCODE -ne 0) { throw 'Tauri/NSIS build failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación de Tauri/NSIS' }
           $duration = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
-          "- Tauri + NSIS compilation: **$duration seconds**" >> $env:GITHUB_STEP_SUMMARY
+          "- Compilación Tauri + NSIS: **$duration segundos**" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload private Windows installer
+      - name: Subir artefacto del instalador de Windows
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -307,7 +317,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Mark successful build
+      - name: Marcar compilación exitosa
         if: success() && (github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true')
         shell: pwsh
         run: |
@@ -315,7 +325,7 @@ jobs:
           Set-Content .build-marker/completed.txt "${{ steps.upstream.outputs.tag }}"
 
   release:
-    name: Publish private downloadable release
+    name: Publicar Release experimental descargable
     needs: [validate, build]
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release == true }}
     runs-on: ubuntu-latest
@@ -323,13 +333,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download installer built by this run
+      - name: Descargar instalador generado en esta ejecución
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: EternalLauncher-${{ needs.build.outputs.upstream_tag }}-windows-x64
           path: release-assets
 
-      - name: Validate installer and create SHA-256 checksum
+      - name: Validar instalador y generar suma SHA-256
         shell: bash
         run: |
           set -euo pipefail
@@ -337,14 +347,14 @@ jobs:
           shopt -s nullglob
           installers=( *.exe )
           if (( ${#installers[@]} != 1 )); then
-            echo "Expected exactly one Windows installer, found ${#installers[@]}"
+            echo "Se esperaba exactamente un instalador de Windows; se encontraron ${#installers[@]}"
             exit 1
           fi
           sha256sum -- "${installers[0]}" > SHA256SUMS.txt
-          echo "Prepared installer and checksum:"
+          echo "Instalador y suma de comprobación preparados:"
           cat SHA256SUMS.txt
 
-      - name: Publish private GitHub Release
+      - name: Publicar Release experimental de GitHub
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -374,4 +384,4 @@ jobs:
             --title "${title}" \
             --notes-file release-notes.md \
             --prerelease
-          echo "Published private release ${release_tag}"
+          echo "Release experimental publicada: ${release_tag}"
