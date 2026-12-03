@@ -110,29 +110,59 @@ export function resolveEternalPreferredTheme(theme: string): ColorTheme {
         "option === 'oled' || option === 'light' || option === 'system'",
         "option === 'sakura' || option === 'oled' || option === 'light' || option === 'system'",
     )
-    replace_once(
-        settings,
-        "import { type ColorTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'",
-        "import { type ColorTheme, isDarkTheme, rememberEternalThemeChoice, useTheme } "
-        "from '@/composables/use-theme.ts'",
-    )
-    replace_once(
-        settings,
-        "appearance: value.theme === 'system' ? { auto: true } : { auto: false, theme: value.theme },",
-        "appearance: value.theme === 'system' ? { auto: true } : "
-        "{ auto: false, theme: value.theme === 'sakura' ? 'oled' : value.theme },",
-    )
-    replace_once(
-        settings,
-        "\t\t\ttheme: value.theme,",
-        "\t\t\ttheme: value.theme === 'sakura' ? 'oled' : value.theme,",
-    )
-    replace_once(
-        settings,
-        "\t\tawait set(nextSettings)",
-        "\t\tawait set(nextSettings)\n"
-        "\t\trememberEternalThemeChoice(value.theme)",
-    )
+    # 0.24.0 persists each setting immediately using a scoped mutation.
+    # Preserve local Sakura while sending only native themes to Rust and the account API.
+    settings_source = settings.read_text(encoding="utf-8")
+    legacy_import = "import { type ColorTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'"
+    immediate_import = "import { type ColorTheme, type DarkTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'"
+    if (settings_source.count(legacy_import), settings_source.count(immediate_import)) == (1, 0):
+        replace_once(
+            settings,
+            "import { type ColorTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'",
+            "import { type ColorTheme, isDarkTheme, rememberEternalThemeChoice, useTheme } "
+            "from '@/composables/use-theme.ts'",
+        )
+        replace_once(
+            settings,
+            "appearance: value.theme === 'system' ? { auto: true } : { auto: false, theme: value.theme },",
+            "appearance: value.theme === 'system' ? { auto: true } : "
+            "{ auto: false, theme: value.theme === 'sakura' ? 'oled' : value.theme },",
+        )
+        replace_once(
+            settings,
+            "\t\t\ttheme: value.theme,",
+            "\t\t\ttheme: value.theme === 'sakura' ? 'oled' : value.theme,",
+        )
+        replace_once(
+            settings,
+            "\t\tawait set(nextSettings)",
+            "\t\tawait set(nextSettings)\n"
+            "\t\trememberEternalThemeChoice(value.theme)",
+        )
+    elif (settings_source.count(legacy_import), settings_source.count(immediate_import)) == (0, 1):
+        replace_once(
+            settings,
+            "import { type ColorTheme, type DarkTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'",
+            "import { type ColorTheme, type DarkTheme, isDarkTheme, rememberEternalThemeChoice, useTheme } from '@/composables/use-theme.ts'",
+        )
+        replace_once(
+            settings,
+            "\t\tawait set({ ...(await get()), ...patch })",
+            "\t\t// Sakura is frontend-only; never send it to the native settings enum.\n\t\tconst nativePatch = patch.theme === 'sakura' ? { ...patch, theme: 'oled' as const } : patch\n\t\tawait set({ ...(await get()), ...nativePatch })\n\t\tif (patch.theme !== undefined) rememberEternalThemeChoice(patch.theme)",
+        )
+        replace_once(
+            settings,
+            "\t\t\tqueryClient.setQueryData(appSettingsKeys.all, { ...previousSettings, ...patch })",
+            "\t\t\tconst nativePatch = patch.theme === 'sakura' ? { ...patch, theme: 'oled' as const } : patch\n\t\t\tqueryClient.setQueryData(appSettingsKeys.all, { ...previousSettings, ...nativePatch })",
+        )
+        provider = ROOT / "packages/ui/src/layouts/shared/appearance-settings/providers/appearance-settings.ts"
+        replace_once(
+            provider,
+            "\t\t\t\t\t\t\ttheme,\n",
+            "\t\t\t\t\t\t\ttheme: (theme as string) === 'sakura' ? 'oled' : theme,\n",
+        )
+    else:
+        raise RuntimeError("Unrecognized Sakura appearance persistence layout")
 
     app = FRONTEND / "App.vue"
     replace_once(

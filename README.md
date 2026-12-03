@@ -4,7 +4,7 @@
 
 ## Licencia y uso de IA
 
-Los parches y el código propio de EternalLauncher se distribuyen bajo la [GNU General Public License, versión 3 únicamente (GPL-3.0-only)](LICENSE). EternalLauncher se basa en [Modrinth App](https://github.com/modrinth/code/tree/v0.23.6/apps/app), de Rinth, Inc. Los componentes de terceros conservan sus licencias y avisos, y las marcas y recursos de Modrinth están sujetos a sus [condiciones de uso](https://github.com/modrinth/code/blob/v0.23.6/COPYING.md).
+Los parches y el código propio de EternalLauncher se distribuyen bajo la [GNU General Public License, versión 3 únicamente (GPL-3.0-only)](LICENSE). EternalLauncher se basa en [Modrinth App](https://github.com/modrinth/code/tree/v0.24.0/apps/app), de Rinth, Inc. Los componentes de terceros conservan sus licencias y avisos, y las marcas y recursos de Modrinth están sujetos a sus [condiciones de uso](https://github.com/modrinth/code/blob/v0.24.0/COPYING.md).
 
 Consulta cómo se usó IA durante el desarrollo en [AI-USAGE.md](AI-USAGE.md).
 
@@ -155,7 +155,7 @@ Descarga el instalador NSIS de Windows x64 de la Release que te compartieron. Co
 2. Descarga el artefacto `EternalLauncher-vX.Y.Z-windows-x64` cuando termine correctamente.
 3. Extrae el instalador `.exe` y haz una copia de seguridad de las instancias antes de instalar.
 
-Las compilaciones manuales y las de `main` usan `MODRINTH_TAG` y `MODRINTH_COMMIT`, fijados en `.github/workflows/build.yml` (actualmente Modrinth App `v0.23.6`). El resumen de Actions muestra la versión de Eternal, la base fija y, cuando se ejecuta la compilación, la versión y el commit de Modrinth realmente seleccionados. Cada seis horas, el workflow comprueba la última versión estable de Modrinth y compila el commit correspondiente si no hay una compilación en caché. Para actualizar la base de Eternal, cambia el tag y el SHA después de revisar que los parches se apliquen y probar el instalador. Las publicaciones manuales desde `main` registran el commit exacto de Modrinth y el commit de Eternal.
+Las compilaciones manuales y las de `main` usan `MODRINTH_TAG` y `MODRINTH_COMMIT`, fijados en `.github/workflows/build.yml` (actualmente Modrinth App `v0.24.0`). El resumen de Actions muestra la versión de Eternal, la base fija y, cuando se ejecuta la compilación, la versión y el commit de Modrinth realmente seleccionados. Cada seis horas, el workflow comprueba la última versión estable de Modrinth y compila el commit correspondiente si no hay una compilación en caché. Para actualizar la base de Eternal, cambia el tag y el SHA después de revisar que los parches se apliquen y probar el instalador. Las publicaciones manuales desde `main` registran el commit exacto de Modrinth y el commit de Eternal. Los pull requests también descargan la base fija y ejecutan todos los parches en Windows, sin instalar dependencias, compilar el instalador ni publicar una Release.
 
 ## Publicar una Release privada
 
@@ -183,7 +183,7 @@ Incluye `.github/workflows/build.yml`, `.gitignore`, `README.md`, `branding/`, `
 
 - El instalador usa el identificador `com.eternal.launcher` y un perfil propio. Los archivos `.mrpack` se pueden importar desde el launcher. La instalación evita registrar las asociaciones de archivos y enlaces de Modrinth en Windows.
 - No hay firma comercial: Windows podría advertir sobre aplicaciones desconocidas.
-- EternalLauncher es una distribución independiente. Para redistribuir el instalador, conserva los avisos de licencia y ofrece el código fuente correspondiente al binario, incluyendo el commit base y los parches. Verifica los derechos de redistribución del icono, las imágenes y cualquier recurso de marca incluido. [Licencia del launcher base](https://github.com/modrinth/code/blob/d2b51cbd4c179635d1fdb3a4ef8d16a92d67f542/apps/app/LICENSE) · [Pautas de marcas de Modrinth](https://github.com/modrinth/code/blob/d2b51cbd4c179635d1fdb3a4ef8d16a92d67f542/COPYING.md)
+- EternalLauncher es una distribución independiente. Para redistribuir el instalador, conserva los avisos de licencia y ofrece el código fuente correspondiente al binario, incluyendo el commit base y los parches. Verifica los derechos de redistribución del icono, las imágenes y cualquier recurso de marca incluido. [Licencia del launcher base](https://github.com/modrinth/code/blob/e469cf383df842044c3ec161429c7b756bbdaa04/apps/app/LICENSE) · [Pautas de marcas de Modrinth](https://github.com/modrinth/code/blob/e469cf383df842044c3ec161429c7b756bbdaa04/COPYING.md)
 - Las nuevas personalizaciones requieren verificar una compilación y su aspecto en Windows antes de considerarlas estables.
 
 

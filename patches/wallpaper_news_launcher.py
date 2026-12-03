@@ -50,17 +50,16 @@ def install_wallpaper() -> None:
 
     # Show the existing supported system/light/OLED modes only. Keep the
     # upstream theme engine intact so accounts and OS synchronization work.
-    replace_once(
-        settings,
-        """const themeOptions = computed(() =>
-	theme.options.filter(
-		(option) => option !== 'retro' || appSettings.devMode || current.value.theme === 'retro',
-	),
-)""",
-        """const themeOptions = computed(() =>
-	theme.options.filter((option) => option === 'oled' || option === 'light' || option === 'system'),
-)""",
-    )
+    settings_source = settings.read_text(encoding="utf-8")
+    legacy_filter = "const themeOptions = computed(() =>\n\ttheme.options.filter(\n\t\t(option) => option !== 'retro' || appSettings.devMode || current.value.theme === 'retro',\n\t),\n)"
+    immediate_filter = "const themeOptions = computed(() =>\n\ttheme.options.filter(\n\t\t(option) => option !== 'retro' || appSettings.devMode || theme.preferred === 'retro',\n\t),\n)"
+    if (settings_source.count(legacy_filter), settings_source.count(immediate_filter)) == (1, 0):
+        theme_filter = legacy_filter
+    elif (settings_source.count(legacy_filter), settings_source.count(immediate_filter)) == (0, 1):
+        theme_filter = immediate_filter
+    else:
+        raise RuntimeError("Unrecognized appearance theme options")
+    replace_once(settings, theme_filter, "const themeOptions = computed(() =>\n\ttheme.options.filter((option) => option === 'oled' || option === 'light' || option === 'system'),\n)")
 
     # A previous install may already have stored Modrinth's ordinary Dark theme.
     # Map that choice to OLED and use OLED as the preferred system-dark theme.
