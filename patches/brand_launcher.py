@@ -44,11 +44,19 @@ def install_release_notice() -> None:
     replace_once(action_bar, "<AppUpdateButton />", "<EternalReleaseNotice />")
 
     behavior = FRONTEND / "features/settings/display/behavior-settings.vue"
-    replace_once(
-        behavior,
-        "import { onBeforeUnmount, onMounted } from 'vue'",
-        "import { onBeforeUnmount, onMounted, ref } from 'vue'",
-    )
+    behavior_source = behavior.read_text(encoding="utf-8")
+    legacy_import = "import { onBeforeUnmount, onMounted } from 'vue'"
+    immediate_import = "import { computed } from 'vue'"
+    legacy_toggle = "\t\t\t\t<Toggle id=\"minimize-launcher\" v-model=\"current.minimizeApp\" />\n\t\t\t</div>"
+    immediate_toggle = "\t\t\t\t<Toggle\n\t\t\t\t\tid=\"minimize-launcher\"\n\t\t\t\t\t:model-value=\"settings.hide_on_process_start\"\n\t\t\t\t\t@update:model-value=\"updateSetting('hide_on_process_start', $event)\"\n\t\t\t\t/>\n\t\t\t</div>"
+    if behavior_source.count(legacy_import) == 1 and behavior_source.count(legacy_toggle) == 1:
+        replace_once(behavior, legacy_import, "import { onBeforeUnmount, onMounted, ref } from 'vue'")
+        minimize_toggle = legacy_toggle
+    elif behavior_source.count(immediate_import) == 1 and behavior_source.count(immediate_toggle) == 1:
+        replace_once(behavior, immediate_import, "import { computed, ref } from 'vue'")
+        minimize_toggle = immediate_toggle
+    else:
+        raise RuntimeError("Unrecognized behavior settings layout; refusing to patch update preference")
     replace_once(
         behavior,
         "const appSettings = useAppSettings()",
@@ -62,8 +70,8 @@ def install_release_notice() -> None:
     )
     replace_once(
         behavior,
-        '\t\t\t\t<Toggle id="minimize-launcher" v-model="current.minimizeApp" />\n\t\t\t</div>',
-        '\t\t\t\t<Toggle id="minimize-launcher" v-model="current.minimizeApp" />\n\t\t\t</div>\n'
+        minimize_toggle,
+        minimize_toggle + "\n" +
         """
 			<div class="flex items-center justify-between gap-4">
 				<div>
