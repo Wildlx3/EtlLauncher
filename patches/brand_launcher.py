@@ -30,9 +30,27 @@ def install_release_notice() -> None:
     feature.mkdir(parents=True, exist_ok=True)
     for filename in ("eternal-version.json", "release-check.ts", "release-notice.vue", "about-launcher.vue"):
         shutil.copyfile(PROJECT / "branding" / filename, feature / filename)
-    (feature / "upstream-build.json").write_text(
-        json.dumps({"tag": os.environ.get("ETERNAL_UPSTREAM_TAG") or None}) + "\n",
-        encoding="utf-8",
+    tag = os.environ.get("ETERNAL_UPSTREAM_TAG") or None
+    (feature / "upstream-build.json").write_text(json.dumps({"tag": tag}) + "\n", encoding="utf-8")
+
+    # Modrinth's own release workflow replaces 1.0.0-local. Keep the padded
+    # display version in Eternal, and give Tauri a valid numeric SemVer.
+    version = json.loads((feature / "eternal-version.json").read_text(encoding="utf-8"))["version"]
+    if not re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}", version):
+        raise RuntimeError("Invalid Eternal version")
+    if tag and not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise RuntimeError("Invalid Modrinth tag")
+    native_version = ".".join(str(int(part)) for part in version.split("."))
+    replace_once(
+        UPSTREAM / "apps/app/tauri.conf.json",
+        '"version": "../app-frontend/package.json"',
+        f'"version": "{native_version}"',
+    )
+    replace_once(
+        UPSTREAM / "packages/app-lib/src/api/debug_info.rs",
+        '"app_version": env!("CARGO_PKG_VERSION"),',
+        f'"app_version": "EternalLauncher {version}",\n'
+        f'        "modrinth_version": "{tag or "local"}",',
     )
 
     action_bar = FRONTEND / "app/shell/title-bar/action-bar.vue"
@@ -132,8 +150,8 @@ def main() -> None:
     )
     replace_once(
         index,
-        '<link rel="stylesheet" href="/src/assets/stylesheets/global.scss" />',
-        '<link rel="stylesheet" href="/src/assets/stylesheets/global.scss" />'
+        '<link rel="stylesheet" href="/src/assets/stylesheets/global.css" />',
+        '<link rel="stylesheet" href="/src/assets/stylesheets/global.css" />'
         '\n\t\t<link rel="stylesheet" href="/src/eternal-theme.css" />',
     )
 
@@ -191,9 +209,9 @@ def main() -> None:
   font-weight: 750;
 }
 """
-    if "<style scoped lang=\"scss\">" not in new:
-        raise RuntimeError("Cannot locate splash scoped stylesheet")
-    new = new.replace("<style scoped lang=\"scss\">", "<style scoped lang=\"scss\">\n" + css, 1)
+    if "<style scoped>" not in new:
+        raise RuntimeError("Cannot locate splash scoped CSS")
+    new = new.replace("<style scoped>", "<style scoped>\n" + css, 1)
     splash.write_text(new, encoding="utf-8")
 
     settings = FRONTEND / "features/settings/app-settings-modal/index.vue"

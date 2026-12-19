@@ -61,12 +61,12 @@ def main() -> None:
     replace_once(
         theme,
         "\t\tpreferredDark.value = appearance.theme === 'dark' ? 'oled' : appearance.theme",
-        "\t\tpreferredDark.value = appearance.theme === 'dark' ? 'sakura' : appearance.theme",
+        "\t\tpreferredDark.value = resolveEternalDarkTheme(appearance.theme)",
     )
     replace_once(
         theme,
         "\t\tpreferred.value = appearance.theme === 'dark' ? 'oled' : appearance.theme as ColorTheme",
-        "\t\tpreferred.value = resolveEternalPreferredTheme(appearance.theme) as ColorTheme",
+        "\t\tpreferred.value = resolveEternalPreferredTheme(appearance.theme)",
     )
     content = theme.read_text(encoding="utf-8")
     anchor = "const PREFERRED_THEME_KEY = 'modrinth-theme'"
@@ -74,22 +74,24 @@ def main() -> None:
         raise RuntimeError("Unable to insert Sakura theme persistence")
     content = content.replace(anchor, """const ETERNAL_THEME_KEY = 'eternal.theme.choice.v1'
 
-/** Persist the choice locally because Modrinth's native theme enum lacks Sakura. */
+/** Light and System must preserve the last explicit dark choice. */
 export function rememberEternalThemeChoice(theme: string): void {
-  try { window.localStorage.setItem(ETERNAL_THEME_KEY, theme) } catch { /* optional */ }
+	if (theme !== 'sakura' && theme !== 'oled') return
+	try { window.localStorage.setItem(ETERNAL_THEME_KEY, theme) } catch { /* optional */ }
 }
 
-/** Old experimental builds used OLED to represent the Sakura Glass theme.
- * Migrate once; intentional OLED choices in this build remain remembered.
- */
+/** The native OLED value can represent both Sakura and an explicit OLED choice. */
+export function resolveEternalDarkTheme(theme: string): DarkTheme {
+	if (theme === 'sakura') return theme
+	try {
+		if (window.localStorage.getItem(ETERNAL_THEME_KEY) === 'oled') return 'oled'
+	} catch { /* optional */ }
+	return 'sakura'
+}
+
 export function resolveEternalPreferredTheme(theme: string): ColorTheme {
-  if (theme === 'light' || theme === 'system') return theme
-  if (theme === 'sakura') return 'sakura'
-  let saved: string | null = null
-  try { saved = window.localStorage.getItem(ETERNAL_THEME_KEY) } catch { /* optional */ }
-  if (saved === 'oled') return 'oled'
-  if (saved === 'sakura') return 'sakura'
-  return 'sakura'
+	if (theme === 'light' || theme === 'system') return theme
+	return resolveEternalDarkTheme(theme)
 }
 
 """ + anchor, 1)
@@ -110,7 +112,7 @@ export function resolveEternalPreferredTheme(theme: string): ColorTheme {
         "option === 'oled' || option === 'light' || option === 'system'",
         "option === 'sakura' || option === 'oled' || option === 'light' || option === 'system'",
     )
-    # 0.24.0 persists each setting immediately using a scoped mutation.
+    # Since 0.24.0 each setting is persisted immediately using a scoped mutation.
     # Preserve local Sakura while sending only native themes to Rust and the account API.
     settings_source = settings.read_text(encoding="utf-8")
     legacy_import = "import { type ColorTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'"
@@ -157,9 +159,14 @@ export function resolveEternalPreferredTheme(theme: string): ColorTheme {
         )
         provider = ROOT / "packages/ui/src/layouts/shared/appearance-settings/providers/appearance-settings.ts"
         replace_once(
+            provider.parent.parent / "types.ts",
+            "export type AppearanceTheme = Labrinth.Users.v3.Theme\n",
+            "export type AppearanceTheme = Labrinth.Users.v3.Theme | 'sakura'\n",
+        )
+        replace_once(
             provider,
             "\t\t\t\t\t\t\ttheme,\n",
-            "\t\t\t\t\t\t\ttheme: (theme as string) === 'sakura' ? 'oled' : theme,\n",
+            "\t\t\t\t\t\t\ttheme: theme === 'sakura' ? 'oled' : theme,\n",
         )
     else:
         raise RuntimeError("Unrecognized Sakura appearance persistence layout")
@@ -168,7 +175,12 @@ export function resolveEternalPreferredTheme(theme: string): ColorTheme {
     replace_once(
         app,
         "import { isDarkTheme, useTheme } from '@/composables/use-theme.ts'",
-        "import { isDarkTheme, resolveEternalPreferredTheme, useTheme } from '@/composables/use-theme.ts'",
+        "import { isDarkTheme, resolveEternalDarkTheme, resolveEternalPreferredTheme, useTheme } from '@/composables/use-theme.ts'",
+    )
+    replace_once(
+        app,
+        "appTheme.preferredDark = preferences.appearance.theme",
+        "appTheme.preferredDark = resolveEternalDarkTheme(preferences.appearance.theme)",
     )
     replace_once(
         app,
@@ -183,7 +195,7 @@ export function resolveEternalPreferredTheme(theme: string): ColorTheme {
 
     # The browse page gets a target class: its actual ProjectCard components
     # can be themed by CSS without affecting the library's own instance cards.
-    browse = FRONTEND / "platform/adapters/browse/browse-page.vue"
+    browse = FRONTEND / "features/browse/pages/BrowsePage.vue"
     replace_once(
         browse,
         '<div class="flex flex-col gap-2 p-6">',

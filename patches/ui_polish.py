@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small, guarded UI fixes for EternalLauncher on Modrinth App v0.23.5.
+"""Small, guarded UI fixes for EternalLauncher on Modrinth App.
 
 No changes to game launching, skin selection, user data, or Rust.
 Patch only well-known Vue markers; fail the build if upstream changes.
@@ -11,6 +11,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 FRONTEND = BASE / "upstream/apps/app-frontend/src"
+LIBRARY = FRONTEND / "features/library/pages/library-page/components"
 
 
 def replace_once(path: Path, before: str, after: str) -> None:
@@ -34,14 +35,13 @@ def mark_icon(match: re.Match[str], icon: str, marker: str) -> str:
 
 def style_game_actions() -> None:
     paths = (
-        "components/ui/library/instance-group/instance-card.vue",
-        "components/ui/Instance.vue",
-        "components/ui/world/InstanceItem.vue",
-        "components/ui/world/WorldItem.vue",
-        "pages/instance/components/page-header/index.vue",
+        LIBRARY / "instance-group/instance-card.vue",
+        FRONTEND / "components/ui/Instance.vue",
+        LIBRARY / "recent-worlds-list/instance-item.vue",
+        FRONTEND / "features/worlds/WorldItem.vue",
+        FRONTEND / "pages/instance/components/page-header/index.vue",
     )
-    for relative in paths:
-        path = FRONTEND / relative
+    for path in paths:
         source = path.read_text(encoding="utf-8")
         for icon, marker in (("PlayIcon", "eternal-play-glyph"), ("StopCircleIcon", "eternal-stop-glyph")):
             source, count = re.subn(
@@ -50,24 +50,24 @@ def style_game_actions() -> None:
                 source,
             )
             if not count:
-                raise RuntimeError(f"Eternal UI polish: missing {icon} in {relative}")
+                raise RuntimeError(f"Eternal UI polish: missing {icon} in {path.relative_to(FRONTEND)}")
         path.write_text(source, encoding="utf-8")
 
     replace_once(
-        FRONTEND / "components/ui/world/InstanceItem.vue",
+        LIBRARY / "recent-worlds-list/instance-item.vue",
         ':disabled="playDisabled"\n\t\t\t\t\t\ttype="colored"',
         'class="eternal-play-action"\n\t\t\t\t\t\t:disabled="playDisabled"\n\t\t\t\t\t\ttype="colored"',
     )
     replace_once(
-        FRONTEND / "components/ui/world/WorldItem.vue",
+        FRONTEND / "features/worlds/WorldItem.vue",
         'v-else-if="showPlayButton"\n\t\t\t\t\t\tv-tooltip="playTooltip"',
         'v-else-if="showPlayButton"\n\t\t\t\t\t\tclass="eternal-play-action"\n\t\t\t\t\t\tv-tooltip="playTooltip"',
     )
 
     replace_once(
         FRONTEND / "app/shell/title-bar/action-bar.vue",
-        'class="flex border-solid border-surface-5 text-sm font-medium',
-        'class="eternal-instance-status flex border-solid border-surface-5 text-sm font-medium',
+        'class="flex border-surface-5 text-sm font-medium',
+        'class="eternal-instance-status flex border-surface-5 text-sm font-medium',
     )
     replace_once(
         FRONTEND / "app/shell/title-bar/breadcrumbs.vue",
@@ -84,53 +84,70 @@ def style_game_actions() -> None:
 
 
 def mark_content_glass() -> None:
-    content = BASE / "upstream/packages/ui/src/layouts/shared/content-tab"
+    shared = BASE / "upstream/packages/ui/src/layouts/shared"
+    # ContentTable also appears in review dialogs. Style only the tab's instance.
+    content = shared / "content-tab/layout.vue"
     replace_once(
-        content / "layout.vue",
-        'class="@container flex items-start gap-2"',
-        'class="eternal-content-toolbar @container flex items-start gap-2"',
-    )
-    table = content / "components/ContentCardTable.vue"
-    replace_once(
-        table,
-        'class="@container relative border border-solid border-surface-4 shadow-sm overflow-clip"',
-        'class="eternal-content-table @container relative border border-solid border-surface-4 shadow-sm overflow-clip"',
+        content,
+        '<ContentToolbar\n',
+        '<ContentToolbar\n\t\t\t\t\t\tclass="eternal-content-toolbar"\n',
     )
     replace_once(
-        table,
+        content,
+        '<ContentTable\n\t\t\t\t\t\tv-else\n',
+        '<ContentTable\n\t\t\t\t\t\tv-else\n\t\t\t\t\t\tclass="eternal-content-table"\n',
+    )
+    replace_once(
+        shared / "content-tab/components/content-table/header.vue",
         'class="sticky top-0 z-10 grid grid-cols-[var(--content-columns)]',
         'class="eternal-content-table-header sticky top-0 z-10 grid grid-cols-[var(--content-columns)]',
     )
-    browse = content.parent / "browse-tab/layout.vue"
+    browse = shared / "browse-tab/components"
+    toolbar = browse / "BrowseToolbar.vue"
     replace_once(
-        browse,
-        'v-if="ctx.showProjectTypeTabs.value"',
-        'v-if="ctx.showProjectTypeTabs.value"\n\t\tclass="eternal-browse-tabs"',
+        toolbar,
+        'class="self-start"',
+        'class="eternal-browse-tabs self-start"',
+    )
+    # The desktop app uses the non-stacked toolbar, which owns both search and sorting.
+    replace_once(
+        toolbar,
+        '<ListToolbar\n\t\t\tv-else\n\t\t\tv-model:search="view.query.value"',
+        '<ListToolbar\n\t\t\tv-else\n\t\t\tclass="eternal-browse-toolbar"\n\t\t\tv-model:search="view.query.value"',
     )
     replace_once(
-        browse,
-        'wrapper-class="w-full"\n\t\tsize="large"',
-        'wrapper-class="eternal-browse-search w-full"\n\t\tsize="large"',
+        browse / "results/index.vue",
+        '<ProjectCardList v-else :layout="view.layout.value">',
+        '<ProjectCardList v-else class="eternal-browse-results" :layout="view.layout.value">',
+    )
+
+
+def mark_library_and_skins() -> None:
+    toolbar = LIBRARY / "library-toolbar/index.vue"
+    replace_once(
+        toolbar,
+        '<ListToolbar\n\t\t\tv-if="tabInstances.length > 0"',
+        '<ListToolbar\n\t\t\tv-if="tabInstances.length > 0"\n\t\t\tclass="eternal-library-toolbar"',
     )
     replace_once(
-        browse,
-        '<div class="flex flex-wrap items-center gap-2">\n\t\t<Combobox',
-        '<div class="eternal-browse-toolbar flex flex-wrap items-center gap-2">\n\t\t<Combobox',
+        toolbar,
+        'v-if="!showingEmptyStateCta"\n\t\t\t\t\ttype="colored"',
+        'v-if="!showingEmptyStateCta"\n\t\t\t\t\tclass="eternal-play-action"\n\t\t\t\t\ttype="colored"',
     )
     replace_once(
-        browse,
-        '<ProjectCardList v-else :layout="ctx.effectiveLayout.value">',
-        '<ProjectCardList v-else class="eternal-browse-results" :layout="ctx.effectiveLayout.value">',
+        FRONTEND / "pages/Skins.vue",
+        '@click="openAddSkinFileBrowser"',
+        'class="eternal-skin-add-button"\n\t\t\t\t\t@click="openAddSkinFileBrowser"',
     )
 
 
 def remove_ad_report() -> None:
     path = FRONTEND / "features/settings/system/troubleshooting-settings.vue"
     source = path.read_text(encoding="utf-8")
+    # LoaderCircleIcon is also used by the debug ZIP export in 0.25.0.
     for before, after in (
         ("\tCheckIcon,\n", ""),
         ("\tCopyIcon,\n", ""),
-        ("\tLoaderCircleIcon,\n", ""),
         ("\tinjectPageContext,\n", ""),
         ("\tIntlFormatted,\n", ""),
         ("import { openUrl } from '@tauri-apps/plugin-opener'\n", ""),
@@ -154,6 +171,8 @@ def remove_ad_report() -> None:
             '\t\t<div class="flex items-center justify-between gap-4">',
         ),
     ):
+        if source.count(start) != 1 or source.count(end) != 1:
+            raise RuntimeError(f"Eternal UI polish: ambiguous ad-report section {start!r}")
         begin = source.index(start)
         finish = source.index(end, begin + len(start))
         source = source[:begin] + source[finish:]
@@ -163,23 +182,8 @@ def remove_ad_report() -> None:
 def main() -> None:
     style_game_actions()
     mark_content_glass()
+    mark_library_and_skins()
     remove_ad_report()
-    replace_once(
-        FRONTEND / "components/ui/library/library-toolbar/index.vue",
-        '<Button type="colored" color="brand" @click="showCreationModal?.()">',
-        '<Button class="eternal-play-action" type="colored" color="brand" @click="showCreationModal?.()">',
-    )
-
-    # The add-skin tile's focus outline protrudes outside the virtual grid.
-    # A named class lets CSS render the highlight INSIDE the tile instead.
-    skin_list = FRONTEND / "components/ui/skin/VirtualSkinSectionList.vue"
-    replace_once(
-        skin_list,
-        'ref="addSkinButton"\n'
-        '\t\t\t\t\t\t\tclass="aspect-[31/40] w-full min-w-0 box-border rounded-[20px]"',
-        'ref="addSkinButton"\n'
-        '\t\t\t\t\t\t\tclass="eternal-skin-add-card aspect-[31/40] w-full min-w-0 box-border rounded-[20px]"',
-    )
 
     # Profile pages teleport badges to the right sidebar. They hide the
     # standard account/friends/news blocks even when that content is empty.

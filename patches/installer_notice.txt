@@ -9,14 +9,14 @@ Datos locales y personalización
 Tus partidas, ajustes, credenciales de sesión, diagnósticos y fondos se guardan en el equipo. Las imágenes que eliges y el fondo de Windows se procesan localmente. La analítica opcional y los reportes de errores de Sentry están desactivados.
 
 Servicios externos
-Microsoft, Xbox, Minecraft y Modrinth reciben las solicitudes necesarias para las funciones en línea que uses. El servidor de noticias y apariencia recibe solicitudes con datos de conexión como la dirección IP. Cuando activas Discord Rich Presence, Discord puede mostrar tu actividad y el nombre de la instancia. Puedes desactivarlo en Ajustes, en la sección Privacidad.
+Microsoft, Xbox, Minecraft y Modrinth reciben las solicitudes necesarias para las funciones en línea que uses. El servidor de noticias y apariencia recibe solicitudes con datos de conexión como la dirección IP. Cuando activas Discord Rich Presence, Discord puede mostrar tu actividad y el nombre de la instancia. Puedes desactivarlo en Ajustes, en la sección Privacidad. Al copiar la lista de contenido de una instancia en cualquier formato, el launcher intenta enviarla a paste.modrinth.com para obtener un enlace. La exportación de diagnóstico genera un ZIP local.
 
 Tus opciones
 Puedes quitar tus cuentas y fondos desde Eternal y revisar los permisos de tu cuenta de Microsoft. Si decides borrar el perfil completo, cierra Eternal y respalda las partidas que quieras conservar antes de eliminar %APPDATA%\com.eternal.launcher y %LOCALAPPDATA%\com.eternal.launcher. Revisa tus diagnósticos antes de compartirlos y protege la base de datos y sus respaldos.
 
 Más información
 Contacta al responsable de la distribución por el canal donde recibiste EternalLauncher. El README del proyecto contiene la política completa y las referencias a las políticas de los servicios externos.
-https://github.com/WildMCs/EtlLauncher#política-de-privacidad
+https://github.com/Wildlx3/EtlLauncher#política-de-privacidad
 https://www.microsoft.com/es-es/privacy/privacystatement
 https://modrinth.com/legal/privacy/
 https://discord.com/privacy
