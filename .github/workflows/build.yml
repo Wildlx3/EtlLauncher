@@ -279,6 +279,10 @@ jobs:
           "- Instalación de dependencias con pnpm: **$duration segundos**" >> $env:GITHUB_STEP_SUMMARY
           "- Caché de pnpm encontrada: ${{ steps.pnpm-cache.outputs.cache-hit }}" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Probar el tema inicial y la sincronización de apariencia
+        if: needs.validate.outputs.compile == 'true' && (github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true')
+        run: node tests/check-theme.mjs
+
       - name: Generar iconos Sakura (incluido .ico de Windows)
         if: needs.validate.outputs.compile == 'true' && (github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true')
         working-directory: upstream

@@ -138,6 +138,12 @@ def main() -> None:
     theme = (PROJECT / "branding/theme.css").read_text(encoding="utf-8")
     (FRONTEND / "eternal-theme.css").write_text(theme, encoding="utf-8")
     index = UPSTREAM / "apps/app-frontend/index.html"
+    # use-theme reads the initial HTML classes before the native settings arrive.
+    replace_once(
+        index,
+        '<html lang="en" class="dark-mode">',
+        '<html lang="en" class="sakura-mode dark-mode">',
+    )
     replace_once(
         index,
         "<title>Modrinth App</title>",
