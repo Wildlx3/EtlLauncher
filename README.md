@@ -1,10 +1,20 @@
 # EternalLauncher — Sakura Edition 🌸
 
-**EternalLauncher** es una compilación privada y no oficial de Modrinth App con parches propios. No está afiliada a Rinth, Inc. El repositorio conserva por ahora el nombre histórico `WildMCs/EtlLauncher`.
+**EternalLauncher** es una compilación privada y no oficial de Modrinth App con parches propios. No está afiliada a Rinth, Inc. El código de Eternal se mantiene en [Wildlx3/EtlLauncher](https://github.com/Wildlx3/EtlLauncher).
+
+## Cambios en Eternal v1.2.07
+
+La base es [Modrinth App v0.25.0](https://github.com/modrinth/code/releases/tag/v0.25.0), fijada al [commit 6790422](https://github.com/modrinth/code/commit/6790422e4e1ecc65d579a50fd1fe8bd87890eb60).
+
+- **Contenido** conserva las pestañas por tipo, los filtros independientes, los grupos personalizados y la selección múltiple. El tema distingue las filas seleccionadas y el destino al arrastrarlas.
+- **Biblioteca y Descubrir** usan las nuevas barras de búsqueda y ordenación. La biblioteca separa las instancias instaladas de las de la nube. **Quickplay** reúne servidores y mundos.
+- **Skins** conserva la búsqueda, el nuevo botón para añadir una skin y la carga de PNG por arrastre.
+- **Ajustes de instancia** incluye las herramientas de diagnóstico de Modrinth. Puedes exportar el ZIP o compartir la lista de contenido. Al copiar la lista en cualquiera de sus formatos, el launcher intenta subirla a `paste.modrinth.com` y copia el enlace. Si la subida falla, copia el texto.
+- **Apariencia** conserva la elección entre Sakura y OLED al sincronizar la cuenta o volver al modo Sistema.
 
 ## Licencia y uso de IA
 
-Los parches y el código propio de EternalLauncher se distribuyen bajo la [GNU General Public License, versión 3 únicamente (GPL-3.0-only)](LICENSE). EternalLauncher se basa en [Modrinth App](https://github.com/modrinth/code/tree/v0.24.0/apps/app), de Rinth, Inc. Los componentes de terceros conservan sus licencias y avisos, y las marcas y recursos de Modrinth están sujetos a sus [condiciones de uso](https://github.com/modrinth/code/blob/v0.24.0/COPYING.md).
+Los parches y el código propio de EternalLauncher se distribuyen bajo la [GNU General Public License, versión 3 únicamente (GPL-3.0-only)](LICENSE). EternalLauncher se basa en [Modrinth App](https://github.com/modrinth/code/tree/v0.25.0/apps/app), de Rinth, Inc. Los componentes de terceros conservan sus licencias y avisos, y las marcas y recursos de Modrinth están sujetos a sus [condiciones de uso](https://github.com/modrinth/code/blob/v0.25.0/COPYING.md).
 
 Consulta cómo se usó IA durante el desarrollo en [AI-USAGE.md](AI-USAGE.md).
 
@@ -120,7 +130,7 @@ La primera compilación que crea las cachés puede tardar lo mismo o más. Las m
 ## Cambios de interfaz y privacidad
 
 - Oculta la entrada de **Modrinth Hosting** del menú lateral. Mantiene las APIs necesarias para instalaciones, descargas y funciones online; **no** modifica el servicio de pago ni elimina todo el código de Hosting.
-- Sustituye el panel lateral de noticias por la **bienvenida editable a la primera versión**. No realiza peticiones para cargar noticias en ese panel.
+- Muestra el panel de noticias de Eternal con una bienvenida local si el servicio no está disponible.
 - Oculta publicidad y la opción de suscripción Modrinth+ del menú de perfil.
 - Desactiva el actualizador oficial para no sustituir la versión personalizada.
 - Desactiva la inicialización de Sentry y fuerza la telemetría opcional a OFF. Las conexiones necesarias con Modrinth/Minecraft siguen funcionando.
@@ -155,11 +165,15 @@ Descarga el instalador NSIS de Windows x64 de la Release que te compartieron. Co
 2. Descarga el artefacto `EternalLauncher-vX.Y.Z-windows-x64` cuando termine correctamente.
 3. Extrae el instalador `.exe` y haz una copia de seguridad de las instancias antes de instalar.
 
-Las compilaciones manuales y las de `main` usan `MODRINTH_TAG` y `MODRINTH_COMMIT`, fijados en `.github/workflows/build.yml` (actualmente Modrinth App `v0.24.0`). El resumen de Actions muestra la versión de Eternal, la base fija y, cuando se ejecuta la compilación, la versión y el commit de Modrinth realmente seleccionados. Cada seis horas, el workflow comprueba la última versión estable de Modrinth y compila el commit correspondiente si no hay una compilación en caché. Para actualizar la base de Eternal, cambia el tag y el SHA después de revisar que los parches se apliquen y probar el instalador. Las publicaciones manuales desde `main` registran el commit exacto de Modrinth y el commit de Eternal. Los pull requests también descargan la base fija y ejecutan todos los parches en Windows, sin instalar dependencias, compilar el instalador ni publicar una Release.
+Las compilaciones manuales y las de `main` usan `MODRINTH_TAG` y `MODRINTH_COMMIT`, fijados en `.github/workflows/build.yml` (actualmente Modrinth App `v0.25.0`). El resumen de Actions muestra la versión de Eternal, la base fija y, cuando se ejecuta la compilación, la versión y el commit de Modrinth realmente seleccionados. Cada seis horas, el workflow comprueba la última versión estable de Modrinth y compila el commit correspondiente si no hay una compilación en caché. Para actualizar la base de Eternal, cambia el tag y el SHA después de revisar que los parches se apliquen y probar el instalador. Las publicaciones manuales desde `main` registran el commit exacto de Modrinth y el commit de Eternal.
+
+Todos los pull requests que activan el workflow ejecutan los siete parches y las comprobaciones de integración en Windows. Si un PR del propio repositorio cambia el commit de Modrinth, Actions también compila el instalador NSIS y comprueba que exista el archivo `.exe`. Los PR no suben instaladores ni publican Releases.
+
+Para repetir las comprobaciones de integración, aplica los parches en el orden del workflow sobre una copia limpia de Modrinth en `upstream/`. Define `ETERNAL_UPSTREAM_TAG=v0.25.0` antes de aplicar la marca y ejecuta `python tests/check_patched_launcher.py` después del último parche.
 
 ## Publicar una Release privada
 
-En **Run workflow**, marca **Publicar una Release experimental de GitHub tras compilar correctamente** para publicar el instalador y su comprobación SHA-256 en https://github.com/WildMCs/EtlLauncher/releases. Las publicaciones se marcan como versiones experimentales; las automáticas no publican Releases por sí solas.
+En **Run workflow**, marca **Publicar una Release experimental de GitHub tras compilar correctamente** para publicar el instalador y su comprobación SHA-256 en https://github.com/Wildlx3/EtlLauncher/releases. Las publicaciones se marcan como versiones experimentales; las automáticas no publican Releases por sí solas.
 
 ### Archivos para GitHub
 
@@ -183,13 +197,13 @@ Incluye `.github/workflows/build.yml`, `.gitignore`, `README.md`, `branding/`, `
 
 - El instalador usa el identificador `com.eternal.launcher` y un perfil propio. Los archivos `.mrpack` se pueden importar desde el launcher. La instalación evita registrar las asociaciones de archivos y enlaces de Modrinth en Windows.
 - No hay firma comercial: Windows podría advertir sobre aplicaciones desconocidas.
-- EternalLauncher es una distribución independiente. Para redistribuir el instalador, conserva los avisos de licencia y ofrece el código fuente correspondiente al binario, incluyendo el commit base y los parches. Verifica los derechos de redistribución del icono, las imágenes y cualquier recurso de marca incluido. [Licencia del launcher base](https://github.com/modrinth/code/blob/e469cf383df842044c3ec161429c7b756bbdaa04/apps/app/LICENSE) · [Pautas de marcas de Modrinth](https://github.com/modrinth/code/blob/e469cf383df842044c3ec161429c7b756bbdaa04/COPYING.md)
+- EternalLauncher es una distribución independiente. Para redistribuir el instalador, conserva los avisos de licencia y ofrece el código fuente correspondiente al binario, incluyendo el commit base y los parches. Verifica los derechos de redistribución del icono, las imágenes y cualquier recurso de marca incluido. [Licencia del launcher base](https://github.com/modrinth/code/blob/6790422e4e1ecc65d579a50fd1fe8bd87890eb60/apps/app/LICENSE) · [Pautas de marcas de Modrinth](https://github.com/modrinth/code/blob/6790422e4e1ecc65d579a50fd1fe8bd87890eb60/COPYING.md)
 - Las nuevas personalizaciones requieren verificar una compilación y su aspecto en Windows antes de considerarlas estables.
 
 
 ## Pulido visual específico de Eternal (v4.4)
 
-El paso guardado `patches/ui_polish.py` se ejecuta después de los temas y **antes** de compilar: identifica los botones de Detener de las tarjetas de instancias (también las variantes antiguas), el recuadro de Añadir skin y las páginas de perfil de usuario. Si alguna estructura cambia en Modrinth, la compilación se detiene antes de publicar un instalador parcialmente modificado.
+Después de aplicar los temas, `patches/ui_polish.py` identifica los controles de juego, el botón para añadir skins, los perfiles y las barras de Contenido y Descubrir. Si alguna estructura cambia en Modrinth, la compilación se detiene antes de publicar un instalador parcialmente modificado.
 
 - **Detener** conserva su comportamiento original, con degradado rojo y un borde rojo oscuro propio; los demás botones mantienen su apariencia.
 - La opción de **mostrar partículas con movimiento reducido** tiene un switch accesible con indicador de enfoque visible y la misma preferencia local de siempre.
@@ -199,10 +213,10 @@ El paso guardado `patches/ui_polish.py` se ejecuta después de los temas y **ant
 Cambios únicamente de frontend/CSS; se deben validar visualmente en Windows después de que GitHub Actions complete la compilación.
 ## Política de privacidad
 
-**Versión del 23 de noviembre de 2026.** Esta política describe cómo funciona esta distribución de EternalLauncher para Windows, una compilación independiente basada en Modrinth App.
+**Versión del 18 de diciembre de 2026.** Esta política describe cómo funciona esta distribución de EternalLauncher para Windows, una compilación independiente basada en Modrinth App.
 
 - **Cuenta de Minecraft.** Eternal abre el formulario de Microsoft en una ventana web para iniciar sesión. El flujo del launcher recibe un código OAuth y obtiene las credenciales de sesión necesarias para consultar el perfil, comprobar el acceso a Minecraft y renovar la sesión. Eternal no solicita ni guarda tu contraseña de Microsoft. Los tokens de acceso y renovación se guardan en la base SQLite local `app.db` sin cifrado propio del launcher. Protege esa carpeta y sus copias de seguridad. La cuenta opcional de Modrinth usa su propio flujo y sus propios tokens. [Inicio de sesión de Minecraft](https://support.modrinth.com/en/articles/9038231-minecraft-sign-in-issues) · [Privacidad de Microsoft](https://www.microsoft.com/es-es/privacy/privacystatement) · [Privacidad de Modrinth](https://modrinth.com/legal/privacy/)
-- **Datos locales.** Los perfiles, partidas, ajustes, credenciales de sesión, registros de diagnóstico y fondos se conservan en el equipo. Las imágenes de tu galería y del escritorio de Windows se procesan localmente. El parche de Eternal desactiva la analítica opcional y los reportes de errores de Sentry. Si compartes un diagnóstico por tu cuenta, revisa su contenido y evita adjuntar `app.db`, sus respaldos o cualquier token.
+- **Datos locales.** Los perfiles, partidas, ajustes, credenciales de sesión, registros de diagnóstico y fondos se conservan en el equipo. Las imágenes de tu galería y del escritorio de Windows se procesan localmente. El parche de Eternal desactiva la analítica opcional y los reportes de errores de Sentry. La exportación de diagnóstico crea un ZIP local. Al copiar la lista de contenido en cualquier formato, el launcher intenta enviarla a `paste.modrinth.com` para obtener un enlace. Si compartes un diagnóstico por tu cuenta, revisa su contenido y evita adjuntar `app.db`, sus respaldos o cualquier token.
 - **Conexiones externas.** Microsoft, Xbox, Minecraft y Modrinth reciben las peticiones necesarias para el inicio de sesión, el catálogo, las descargas y otras funciones en línea que uses. El servidor de noticias y apariencia recibe las solicitudes de esos archivos, con datos de conexión como la dirección IP. Si activas Discord Rich Presence, Discord puede mostrar tu actividad y el nombre de la instancia. Puedes desactivar esa integración en **Ajustes → Privacidad**. [Privacidad de Discord](https://discord.com/privacy)
 - **Control y eliminación.** Desde el launcher puedes quitar tus cuentas guardadas y eliminar fondos de tu galería. También puedes revisar y revocar permisos en tu cuenta de Microsoft. Para borrar el perfil local completo, cierra Eternal, respalda las partidas que quieras conservar y elimina `%APPDATA%\com.eternal.launcher` y `%LOCALAPPDATA%\com.eternal.launcher`. La segunda carpeta incluye el almacenamiento del WebView y puede contener respaldos de la base en `Backups\app-db`. [Permisos de la cuenta Microsoft](https://account.live.com/consent/Manage)
 - **Contacto y cambios.** Para consultas de privacidad, contacta al responsable de la distribución de EternalLauncher por el canal por el que recibiste el instalador. Los cambios de esta política se publicarán en este README. Para datos que administra un servicio externo, consulta su propia política y sus canales de soporte.

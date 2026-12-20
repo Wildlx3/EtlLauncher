@@ -107,7 +107,7 @@ def main() -> None:
     app = ROOT / "apps/app-frontend/src/App.vue"
     replace_once(
         app,
-        "const showAd = computed(\n\t() => sidebarVisible.value && !hasPlus.value && credentials.value !== undefined,\n)",
+        "const showAd = computed(\n\t() => sidebarVisible.value && !hasPlus.value && credentials.value !== undefined && !offline.value,\n)",
         "const showAd = computed(() => false)",
     )
     replace_once(
@@ -115,11 +115,39 @@ def main() -> None:
         "const adConsentAvailable = computed(() => credentials.value !== undefined && !hasPlus.value)",
         "const adConsentAvailable = computed(() => false)",
     )
-    # Prevent the app from initiating the ads Tauri window at all.
+    # Both branches can initialize the ad webview. Remove its watcher and
+    # consent prompts without touching offline mode or other notifications.
+    replace_once(app, "\thide_ads_window,\n\tinit_ads_window,\n", "")
+    replace_once(app, "\tshould_show_ads_consent_popup,\n", "")
+    replace_once(app, "useAppEvent('ads_consent_required', handleAdsConsentRequired, appEvents)\n", "")
     replace_once(
         app,
-        "if (showAds) {\n\t\t\tawait init_ads_window(true)",
-        "if (false && showAds) {\n\t\t\tawait init_ads_window(true)",
+        "\ttry {\n\t\thandleAdsConsentRequired(await should_show_ads_consent_popup())\n"
+        "\t} catch (error) {\n\t\thandleError(error)\n\t}\n",
+        "",
+    )
+    replace_once(
+        app,
+        """watch(
+	[stateInitialized, showAd, adConsentAvailable],
+	async ([ready, showAds, canManageConsent]) => {
+		if (!ready) return
+
+		if (showAds) {
+			await init_ads_window(true)
+			return
+		}
+
+		await hide_ads_window(true)
+		if (canManageConsent) {
+			await init_ads_window()
+		}
+	},
+	{ immediate: true },
+)
+
+""",
+        "",
     )
     # Disable official update checks, which would replace this customized build.
     utils = ROOT / "apps/app-frontend/src/helpers/utils.js"

@@ -86,6 +86,13 @@ def install_welcome_panel() -> None:
         news_dir / "eternal-welcome-sidebar.vue",
     )
     sidebar = FRONTEND / "app/shell/sidebar/index.vue"
+    # Scope glass to the account and friends panels, including friend search.
+    for visible in ("hasLoggedIntoMinecraft", "showFriendsList"):
+        replace_once(
+            sidebar,
+            f'<section v-show="{visible}" class="px-4 py-2">',
+            f'<section v-show="{visible}" class="eternal-sidebar-module px-4 py-2">',
+        )
     replace_once(
         sidebar,
         "import NewsSidebar from '@/features/news/news-sidebar.vue'",
@@ -97,10 +104,10 @@ def install_welcome_panel() -> None:
         '<EternalWelcomeSidebar :style="promotionPaddingStyle" />',
     )
     # The first-run screen also uses Eternal branding and our Sakura logo.
-    first_run = FRONTEND / "components/ui/WelcomeScreen.vue"
+    first_run = FRONTEND / "features/library/pages/library-page/components/WelcomeScreen.vue"
     replace_once(
         first_run,
-        "import modrinthSocialIcon from '../../assets/welcome/modrinth-social-icon.png'",
+        "import modrinthSocialIcon from '@/assets/welcome/modrinth-social-icon.png'",
         "import eternalLogo from '@/assets/eternal-logo.png'",
     )
     replace_once(

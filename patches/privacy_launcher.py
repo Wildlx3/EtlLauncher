@@ -111,6 +111,18 @@ def main() -> None:
         "id: 'eternal.settings.privacy.telemetry.description'",
     )
 
+    # All formats go through useCopyAsPaste, even names and file names.
+    replace_once(
+        FRONTEND / "features/instances/settings-modal/troubleshooting-settings.vue",
+        "id: 'instance.settings.tabs.troubleshooting.content-list.description',\n"
+        "\t\tdefaultMessage:\n"
+        "\t\t\t'Copy a link listing everything installed in this instance, handy when asking for help.',",
+        "id: 'eternal.instance.troubleshooting.content-list.description',\n"
+        "\t\tdefaultMessage:\n"
+        "\t\t\t'Al copiar la lista en cualquier formato, se intenta subir a paste.modrinth.com "
+        "para obtener un enlace. Si falla, se copia el texto localmente.',",
+    )
+
     print("EternalLauncher: optional telemetry disabled; Sentry not initialized.")
     print("Local logs, download/network APIs and Discord Rich Presence remain unchanged.")
 
