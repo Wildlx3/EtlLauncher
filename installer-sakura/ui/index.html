@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;"
+  />
+  <title>EternalLauncher — Instalador Sakura</title>
+  <style>
+    :root {
+      --bg-deep: #170d1b;
+      --bg-mid: #231327;
+      --bg-elevated: rgba(42, 23, 46, 0.78);
+      --bg-card: rgba(34, 18, 38, 0.72);
+      --border: rgba(255, 210, 228, 0.14);
+      --border-strong: rgba(237, 163, 189, 0.36);
+      --pink-100: #ffe4ef;
+      --pink-200: #ffd2e4;
+      --pink-300: #ffc1db;
+      --pink-400: #eda3bd;
+      --pink-500: #e381ac;
+      --pink-600: #c25d8e;
+      --text-main: #fff4f8;
+      --text-muted: rgba(255, 228, 239, 0.72);
+      --text-soft: rgba(255, 228, 239, 0.52);
+      --danger: #ff7b9c;
+      --success: #8ef0c0;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 65% 55% at 86% 12%, rgba(227, 129, 172, 0.24), transparent 60%),
+        radial-gradient(ellipse 55% 60% at 14% 88%, rgba(194, 93, 142, 0.22), transparent 62%),
+        linear-gradient(145deg, #241328 0%, #170d1b 52%, #29152d 100%);
+      color: var(--text-main);
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      position: relative;
+      display: grid;
+      grid-template-rows: 42px 1fr;
+      width: 100%;
+      height: 100%;
+      border: 1px solid rgba(255, 193, 219, 0.16);
+      overflow: hidden;
+    }
+
+    /* Subtle Sakura petals */
+    .petals {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .petal {
+      position: absolute;
+      top: -18px;
+      width: 10px;
+      height: 7px;
+      border-radius: 70% 30% 70% 30% / 60% 40% 60% 40%;
+      background: linear-gradient(135deg, rgba(255, 210, 228, 0.72), rgba(227, 129, 172, 0.28));
+      opacity: 0;
+      animation: fall var(--dur, 12s) linear var(--delay, 0s) infinite;
+    }
+
+    @keyframes fall {
+      0% { transform: translate3d(0, -16px, 0) rotate(0deg); opacity: 0; }
+      12% { opacity: 0.55; }
+      85% { opacity: 0.4; }
+      100% { transform: translate3d(var(--drift, 55px), 560px, 0) rotate(320deg); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .petals { display: none; }
+    }
+
+    /* Titlebar */
+    .titlebar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px 0 16px;
+      background: rgba(31, 17, 35, 0.68);
+      border-bottom: 1px solid var(--border);
+      cursor: grab;
+    }
+
+    .titlebar:active {
+      cursor: grabbing;
+    }
+
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--pink-100);
+      pointer-events: none;
+    }
+
+    .brand-mini img {
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      object-fit: contain;
+    }
+
+    .brand-pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(237, 163, 189, 0.16);
+      border: 1px solid rgba(237, 163, 189, 0.28);
+      color: var(--pink-200);
+    }
+
+    .win-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .win-btn {
+      width: 28px;
+      height: 26px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .win-btn:hover {
+      background: rgba(255, 193, 219, 0.14);
+      border-color: rgba(255, 193, 219, 0.22);
+      color: var(--text-main);
+    }
+
+    .win-btn.close:hover {
+      background: rgba(229, 77, 120, 0.34);
+      border-color: rgba(255, 130, 166, 0.5);
+      color: #fff;
+    }
+
+    .win-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* Body Grid */
+    .body {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      height: 100%;
+      min-height: 0;
+    }
+
+    /* Left Sakura Hero Rail */
+    .rail {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 20px 20px;
+      background: linear-gradient(180deg, rgba(46, 24, 51, 0.72), rgba(26, 13, 30, 0.84));
+      border-right: 1px solid var(--border);
+    }
+
+    .hero-emblem {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .logo-ring {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      border-radius: 26px;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 30% 25%, rgba(255, 209, 228, 0.24), rgba(45, 22, 49, 0.9));
+      border: 1px solid rgba(255, 193, 219, 0.32);
+      box-shadow:
+        0 14px 36px rgba(10, 2, 14, 0.55),
+        0 0 28px rgba(227, 129, 172, 0.22);
+    }
+
+    .logo-ring img {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 12px rgba(227, 129, 172, 0.38));
+    }
+
+    .hero-title {
+      margin: 4px 0 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      background: linear-gradient(90deg, #fff4f8, #ffc1db);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      color: var(--text-soft);
+      border: 1px solid transparent;
+      transition: all 180ms ease;
+    }
+
+    .step-item.active {
+      color: var(--text-main);
+      background: rgba(237, 163, 189, 0.16);
+      border-color: rgba(237, 163, 189, 0.32);
+      font-weight: 600;
+    }
+
+    .step-item.done {
+      color: var(--pink-200);
+    }
+
+    .step-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .step-item.active .step-dot {
+      background: linear-gradient(135deg, var(--pink-500), var(--pink-300));
+      color: #24111d;
+      border-color: transparent;
+    }
+
+    .step-item.done .step-dot {
+      background: rgba(142, 240, 192, 0.18);
+      border-color: rgba(142, 240, 192, 0.45);
+      color: var(--success);
+    }
+
+    .rail-foot {
+      font-size: 11px;
+      color: var(--text-soft);
+      line-height: 1.45;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    /* Main Content Panel */
+    .content {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 26px 28px 22px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+      animation: fadeIn 200ms ease;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    .cards {
+      display: grid;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .card {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+
+    .card-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: rgba(237, 163, 189, 0.15);
+      border: 1px solid rgba(237, 163, 189, 0.25);
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .card h3 {
+      margin: 0 0 2px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--pink-100);
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    /* Notice scroll box */
+    .notice-box {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(18, 10, 22, 0.72);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      user-select: text;
+    }
+
+    .notice-box::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .notice-box::-webkit-scrollbar-thumb {
+      background: rgba(237, 163, 189, 0.28);
+      border-radius: 999px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--pink-100);
+      cursor: pointer;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--pink-500);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Path picker */
+    .field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--pink-200);
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .path-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .path-input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: rgba(18, 10, 22, 0.78);
+      color: var(--text-main);
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 12px;
+      outline: none;
+      user-select: text;
+    }
+
+    .path-input:focus {
+      border-color: var(--pink-400);
+      box-shadow: 0 0 0 3px rgba(237, 163, 189, 0.16);
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .meta-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+    }
+
+    /* Progress & Completion */
+    .progress-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      flex: 1;
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--pink-100);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(15, 8, 18, 0.85);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pink-600), var(--pink-500), var(--pink-300));
+      box-shadow: 0 0 16px rgba(227, 129, 172, 0.65);
+      transition: width 320ms ease;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .error-banner {
+      display: none;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 92, 138, 0.14);
+      border: 1px solid rgba(255, 123, 156, 0.45);
+      color: #ffd5e0;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    /* Footer actions */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 9px 18px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 120ms ease, background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(255, 193, 219, 0.14);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e381ac, #f4a8c8);
+      color: #25101c;
+      border-color: rgba(255, 228, 239, 0.45);
+      box-shadow: 0 6px 20px rgba(227, 129, 172, 0.34);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #ec8eb8, #ffc1db);
+      box-shadow: 0 8px 24px rgba(237, 163, 189, 0.46);
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 4px 2px;
+      color: var(--text-soft);
+      font-size: 11.5px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .link-btn:hover {
+      color: var(--pink-200);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="petals" aria-hidden="true">
+      <span class="petal" style="left:8%;--dur:13s;--delay:-2s;--drift:40px"></span>
+      <span class="petal" style="left:24%;--dur:15s;--delay:-6s;--drift:65px"></span>
+      <span class="petal" style="left:46%;--dur:11s;--delay:-4s;--drift:35px"></span>
+      <span class="petal" style="left:68%;--dur:14s;--delay:-8s;--drift:55px"></span>
+      <span class="petal" style="left:86%;--dur:12s;--delay:-1s;--drift:30px"></span>
+    </div>
+
+    <header class="titlebar" id="titlebar">
+      <div class="brand-mini">
+        <img id="miniLogo" alt="EternalLauncher" />
+        <span>EternalLauncher</span>
+        <span class="brand-pill" id="versionPill">v1.2.08</span>
+      </div>
+      <div class="win-controls">
+        <button class="win-btn" id="btnMin" title="Minimizar" aria-label="Minimizar">&#8211;</button>
+        <button class="win-btn close" id="btnClose" title="Cerrar" aria-label="Cerrar">&#10005;</button>
+      </div>
+    </header>
+
+    <div class="body">
+      <aside class="rail">
+        <div>
+          <div class="hero-emblem">
+            <div class="logo-ring">
+              <img id="heroLogo" alt="Logo Sakura de EternalLauncher" />
+            </div>
+            <h2 class="hero-title">EternalLauncher</h2>
+            <p class="hero-sub" id="heroSub">Sakura Edition · Modrinth v0.25.1</p>
+          </div>
+
+          <nav class="steps" aria-label="Pasos de instalación">
+            <div class="step-item active" data-step="0">
+              <span class="step-dot">1</span>
+              <span>Bienvenida</span>
+            </div>
+            <div class="step-item" data-step="1">
+              <span class="step-dot">2</span>
+              <span>Privacidad y licencia</span>
+            </div>
+            <div class="step-item" data-step="2">
+              <span class="step-dot">3</span>
+              <span>Carpeta y opciones</span>
+            </div>
+            <div class="step-item" data-step="3">
+              <span class="step-dot">4</span>
+              <span>Instalación</span>
+            </div>
+          </nav>
+        </div>
+
+        <div class="rail-foot">
+          Distribución independiente bajo GPL-3.0-only.<br />
+          Perfil propio: <code>com.eternal.launcher</code>
+        </div>
+      </aside>
+
+      <main class="content">
+        <!-- Step 0: Welcome -->
+        <section class="view active" id="view-0">
+          <div>
+            <h1>¡Bienvenido a EternalLauncher!</h1>
+            <p class="lead">
+              Este asistente instalará <strong>EternalLauncher Sakura Edition</strong> en tu equipo
+              sin tocar las asociaciones ni los datos de Modrinth oficial.
+            </p>
+          </div>
+          <div class="cards">
+            <div class="card">
+              <div class="card-badge">🌸</div>
+              <div>
+                <h3>Tema Sakura Glass y OLED</h3>
+                <p>Interfaz oscura con acentos rosas, fondos personalizados y partículas suaves en Inicio.</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-badge">🛡️</div>
+              <div>
+                <h3>Privacidad reforzada</h3>
+                <p>Telemetría opcional, Sentry y anuncios desactivados desde el primer inicio.</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-badge">📦</div>
+              <div>
+                <h3>Perfil aislado y limpio</h3>
+                <p>Guarda tus instancias y ajustes en <code>%APPDATA%\com.eternal.launcher</code>.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 1: Privacy & License -->
+        <section class="view" id="view-1">
+          <div>
+            <h1>Privacidad y licencia</h1>
+            <p class="lead">Revisa el aviso de privacidad en español y los términos GPL-3.0 antes de continuar.</p>
+          </div>
+          <div class="notice-box" id="noticeBox"></div>
+          <label class="check-row">
+            <input type="checkbox" id="chkNotice" />
+            <span>He leído la política de privacidad y los términos de la licencia GPL-3.0.</span>
+          </label>
+        </section>
+
+        <!-- Step 2: Options -->
+        <section class="view" id="view-2">
+          <div>
+            <h1>Carpeta de instalación</h1>
+            <p class="lead">Elige dónde instalar EternalLauncher o conserva la carpeta recomendada.</p>
+          </div>
+          <div>
+            <label class="field-label" for="installDir">Ruta de destino</label>
+            <div class="path-row">
+              <input class="path-input" id="installDir" type="text" spellcheck="false" />
+              <button class="btn" id="btnBrowse" type="button">Examinar…</button>
+            </div>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="chkLaunchAfter" checked />
+            <span>Abrir EternalLauncher automáticamente al finalizar</span>
+          </label>
+          <div class="meta-strip">
+            <span class="meta-chip" id="chipVersion">Eternal v1.2.08</span>
+            <span class="meta-chip" id="chipUpstream">Base Modrinth v0.25.1</span>
+            <span class="meta-chip" id="chipSize">Paquete verificado SHA-256</span>
+          </div>
+          <div class="error-banner" id="errorStep2"></div>
+        </section>
+
+        <!-- Step 3: Installing / Done -->
+        <section class="view" id="view-3">
+          <div>
+            <h1 id="installHeading">Instalando EternalLauncher…</h1>
+            <p class="lead" id="installLead">
+              Espera un momento mientras verificamos e instalamos los archivos en tu equipo.
+            </p>
+          </div>
+          <div class="progress-panel">
+            <div class="progress-head">
+              <span id="progressLabel">Preparando paquete de instalación…</span>
+              <strong id="progressPct">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="status-note" id="statusNote">
+              Se verifica la suma SHA-256 antes de ejecutar la instalación silenciosa de Windows.
+            </div>
+          </div>
+          <div class="error-banner" id="errorStep3"></div>
+        </section>
+
+        <footer class="footer">
+          <div>
+            <button class="link-btn" id="btnClassic" type="button">
+              ¿Prefieres el instalador clásico (NSIS)?
+            </button>
+          </div>
+          <div class="footer-right">
+            <button class="btn" id="btnBack" type="button" style="display:none">Atrás</button>
+            <button class="btn btn-primary" id="btnNext" type="button">Comenzar</button>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = __ETERNAL_INSTALLER_CONFIG__;
+
+    const state = {
+      step: 0,
+      installing: false,
+      done: false,
+      error: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function sendIpc(payload) {
+      if (window.ipc && typeof window.ipc.postMessage === 'function') {
+        window.ipc.postMessage(JSON.stringify(payload));
+        return true;
+      }
+      return false;
+    }
+
+    function init() {
+      $('miniLogo').src = CONFIG.logo_data_uri;
+      $('heroLogo').src = CONFIG.logo_data_uri;
+      $('versionPill').textContent = 'v' + CONFIG.version;
+      $('heroSub').textContent = 'Sakura Edition · Modrinth ' + CONFIG.upstream_tag;
+      $('noticeBox').textContent = CONFIG.notice_text;
+      $('installDir').value = CONFIG.default_install_dir;
+      $('chipVersion').textContent = 'Eternal v' + CONFIG.version;
+      $('chipUpstream').textContent = 'Base Modrinth ' + CONFIG.upstream_tag;
+      $('chipSize').textContent = 'Paquete: ' + CONFIG.payload_size_mb;
+
+      $('titlebar').addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        sendIpc({ cmd: 'drag' });
+      });
+      $('btnMin').addEventListener('click', () => sendIpc({ cmd: 'minimize' }));
+      $('btnClose').addEventListener('click', () => {
+        if (!state.installing) sendIpc({ cmd: 'close' });
+      });
+
+      $('chkNotice').addEventListener('change', render);
+      $('btnBrowse').addEventListener('click', () => {
+        if (!sendIpc({ cmd: 'browse' })) {
+          // Preview fallback
+          $('installDir').value = 'D:\\Juegos\\EternalLauncher';
+        }
+      });
+
+      $('btnClassic').addEventListener('click', () => {
+        if (state.installing) return;
+        if (!sendIpc({ cmd: 'open_classic' })) {
+          showError('errorStep3', 'En Windows, este botón abre directamente el asistente NSIS clásico embebido.');
+          state.step = 3;
+          render();
+        } else {
+          state.step = 3;
+          state.installing = true;
+          $('installHeading').textContent = 'Asistente clásico abierto';
+          $('installLead').textContent = 'Completa la instalación en la ventana clásica de NSIS.';
+          $('progressLabel').textContent = 'Esperando al instalador clásico…';
+          $('progressPct').textContent = '50%';
+          $('progressFill').style.width = '50%';
+          render();
+        }
+      });
+
+      $('btnBack').addEventListener('click', () => {
+        if (state.installing || state.done) return;
+        clearErrors();
+        state.step = Math.max(0, state.step - 1);
+        render();
+      });
+
+      $('btnNext').addEventListener('click', handleNext);
+      render();
+    }
+
+    function clearErrors() {
+      $('errorStep2').classList.remove('visible');
+      $('errorStep3').classList.remove('visible');
+      state.error = null;
+    }
+
+    function showError(id, msg) {
+      const el = $(id);
+      el.textContent = msg;
+      el.classList.add('visible');
+      state.error = msg;
+    }
+
+    function handleNext() {
+      clearErrors();
+      if (state.step === 0) {
+        state.step = 1;
+        render();
+        return;
+      }
+      if (state.step === 1) {
+        if (!$('chkNotice').checked) return;
+        state.step = 2;
+        render();
+        return;
+      }
+      if (state.step === 2) {
+        const dir = $('installDir').value.trim();
+        if (!dir) {
+          showError('errorStep2', 'Indica una carpeta de instalación válida.');
+          return;
+        }
+        startInstall(dir);
+        return;
+      }
+      if (state.step === 3 && state.done) {
+        if ($('chkLaunchAfter').checked) {
+          sendIpc({ cmd: 'launch', custom_dir: $('installDir').value.trim() });
+        } else {
+          sendIpc({ cmd: 'close' });
+        }
+      } else if (state.step === 3 && state.error) {
+        state.step = 2;
+        render();
+      }
+    }
+
+    function startInstall(customDir) {
+      state.step = 3;
+      state.installing = true;
+      state.done = false;
+      $('installHeading').textContent = 'Instalando EternalLauncher…';
+      $('installLead').textContent = 'Espera un momento mientras verificamos e instalamos los archivos en tu equipo.';
+      $('progressLabel').textContent = 'Iniciando instalación…';
+      $('progressPct').textContent = '10%';
+      $('progressFill').style.width = '10%';
+      render();
+
+      if (!sendIpc({ cmd: 'install', custom_dir: customDir })) {
+        // Interactive preview simulation when opened in a browser
+        setTimeout(() => window.__eternalOnProgress({ percent: 35, label: 'Verificando integridad SHA-256 del paquete…' }), 450);
+        setTimeout(() => window.__eternalOnProgress({ percent: 72, label: 'Instalando EternalLauncher Sakura Edition…' }), 1100);
+        setTimeout(() => {
+          window.__eternalOnProgress({ percent: 100, label: '¡Instalación completada!' });
+          window.__eternalOnInstallDone();
+        }, 1850);
+      }
+    }
+
+    window.__eternalOnFolderSelected = ({ path }) => {
+      if (path) $('installDir').value = path;
+    };
+
+    window.__eternalOnProgress = ({ percent, label }) => {
+      const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+      $('progressFill').style.width = clamped + '%';
+      $('progressPct').textContent = clamped + '%';
+      if (label) $('progressLabel').textContent = label;
+    };
+
+    window.__eternalOnInstallDone = () => {
+      state.installing = false;
+      state.done = true;
+      $('installHeading').textContent = '¡EternalLauncher está listo! 🌸';
+      $('installLead').textContent = 'La instalación finalizó correctamente. Ya puedes abrir tu launcher Sakura Edition.';
+      $('statusNote').textContent = 'Carpeta instalada: ' + $('installDir').value.trim();
+      render();
+    };
+
+    window.__eternalOnInstallError = ({ message }) => {
+      state.installing = false;
+      state.done = false;
+      $('installHeading').textContent = 'No se pudo completar la instalación';
+      $('installLead').textContent = 'Puedes volver atrás para cambiar la carpeta o usar el asistente clásico NSIS.';
+      showError('errorStep3', message || 'Ocurrió un error inesperado.');
+      render();
+    };
+
+    function render() {
+      document.querySelectorAll('.view').forEach((v, idx) => {
+        v.classList.toggle('active', idx === state.step);
+      });
+      document.querySelectorAll('.step-item').forEach((item, idx) => {
+        item.classList.toggle('active', idx === state.step && !state.done);
+        item.classList.toggle('done', idx < state.step || (idx === 3 && state.done));
+      });
+
+      $('btnClose').disabled = state.installing;
+      $('btnClassic').style.visibility = state.done || state.installing ? 'hidden' : 'visible';
+
+      const btnBack = $('btnBack');
+      const btnNext = $('btnNext');
+
+      if (state.step === 0) {
+        btnBack.style.display = 'none';
+        btnNext.textContent = 'Comenzar';
+        btnNext.disabled = false;
+      } else if (state.step === 1) {
+        btnBack.style.display = 'inline-block';
+        btnNext.textContent = 'Leído y continuar';
+        btnNext.disabled = !$('chkNotice').checked;
+      } else if (state.step === 2) {
+        btnBack.style.display = 'inline-block';
+        btnNext.textContent = 'Instalar ahora';
+        btnNext.disabled = false;
+      } else if (state.step === 3) {
+        btnBack.style.display = 'none';
+        if (state.installing) {
+          btnNext.textContent = 'Instalando…';
+          btnNext.disabled = true;
+        } else if (state.done) {
+          btnNext.textContent = $('chkLaunchAfter').checked ? 'Abrir EternalLauncher' : 'Finalizar';
+          btnNext.disabled = false;
+        } else {
+          btnNext.textContent = 'Volver e intentar';
+          btnNext.disabled = false;
+        }
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

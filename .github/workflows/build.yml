@@ -9,6 +9,7 @@ on:
       - 'branding/**'
       - 'tests/**'
       - 'public-news/**'
+      - 'installer-sakura/**'
   pull_request:
     paths:
       - '.github/workflows/build.yml'
@@ -16,8 +17,18 @@ on:
       - 'branding/**'
       - 'tests/**'
       - 'public-news/**'
+      - 'installer-sakura/**'
   workflow_dispatch:
     inputs:
+      installer_mode:
+        description: 'Tipo de instalador de Windows (sakura = oscuro/rosa moderno, nsis = clásico, both = ambos)'
+        type: choice
+        required: false
+        default: sakura
+        options:
+          - sakura
+          - nsis
+          - both
       publish_release:
         description: 'Publicar una Release experimental de GitHub tras compilar correctamente'
         type: boolean
@@ -44,9 +55,10 @@ jobs:
   validate:
     name: Validar versiones y ejecutar pruebas
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       eternal_version: ${{ steps.eternal.outputs.version }}
+      installer_mode: ${{ steps.eternal.outputs.installer_mode }}
       compile: ${{ github.event_name != 'pull_request' || steps.base.outputs.changed == 'true' }}
     steps:
       - name: Descargar repositorio de Eternal
@@ -69,20 +81,35 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.15.0'
-      - name: Leer versión de Eternal y base fija de Modrinth
+      - name: Leer versión de Eternal, modo de instalador y base fija de Modrinth
         id: eternal
+        env:
+          INPUT_INSTALLER_MODE: ${{ inputs.installer_mode }}
+          VAR_INSTALLER_MODE: ${{ vars.ETERNAL_INSTALLER_MODE }}
         run: |
           version="$(node -p "require('./branding/eternal-version.json').version")"
           if [[ ! "$version" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]]; then
             echo 'Versión de EternalLauncher no válida.'
             exit 1
           fi
+          mode="${INPUT_INSTALLER_MODE:-${VAR_INSTALLER_MODE:-sakura}}"
+          case "$mode" in
+            sakura|nsis|both) ;;
+            *)
+              echo "Modo de instalador no válido: $mode (usa sakura, nsis o both)."
+              exit 1
+              ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Eternal v$version | Base fija de Modrinth $MODRINTH_TAG ($MODRINTH_COMMIT)"
+          echo "installer_mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "Eternal v$version | Instalador: $mode | Base fija de Modrinth $MODRINTH_TAG ($MODRINTH_COMMIT)"
           echo "- Versión de Eternal: **v$version**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Modo de instalador: **$mode**" >> "$GITHUB_STEP_SUMMARY"
           echo "- Base fija de Modrinth: **$MODRINTH_TAG** (commit $MODRINTH_COMMIT)" >> "$GITHUB_STEP_SUMMARY"
-      - name: Ejecutar pruebas automatizadas
+      - name: Ejecutar pruebas automatizadas de Node
         run: node --test
+      - name: Ejecutar pruebas del módulo instalador Sakura
+        run: cargo test --manifest-path installer-sakura/Cargo.toml
       - name: Comprobar que la publicación se realiza desde main
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         run: |
@@ -137,7 +164,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .build-marker/completed.txt
-          key: eternallauncher-win-v3-${{ steps.upstream.outputs.sha }}-${{ hashFiles('patches/**', '.github/workflows/build.yml', 'branding/**') }}
+          key: eternallauncher-win-v4-${{ needs.validate.outputs.installer_mode }}-${{ steps.upstream.outputs.sha }}-${{ hashFiles('patches/**', '.github/workflows/build.yml', 'branding/**', 'installer-sakura/**') }}
 
       - name: Descargar código oficial de Modrinth ${{ steps.upstream.outputs.tag }}
         if: github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true'
@@ -324,6 +351,17 @@ jobs:
           }
           Write-Host 'Archivo de entorno oficial preparado; se encontraron las claves requeridas.'
 
+      - name: Comprobar compilación en Windows del módulo instalador Sakura (PR)
+        if: needs.validate.outputs.compile != 'true' && needs.validate.outputs.installer_mode != 'nsis'
+        shell: pwsh
+        env:
+          ETERNAL_VERSION: ${{ needs.validate.outputs.eternal_version }}
+          ETERNAL_UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          cargo check --manifest-path installer-sakura/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Falló la comprobación en Windows del módulo instalador Sakura' }
+          '- Módulo instalador Sakura verificado en Windows (`cargo check`).' >> $env:GITHUB_STEP_SUMMARY
+
       - name: Compilar instalador Tauri NSIS con Modrinth ${{ steps.upstream.outputs.tag }}
         if: needs.validate.outputs.compile == 'true' && (github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true')
         working-directory: upstream
@@ -336,12 +374,48 @@ jobs:
           if (!(Test-Path 'target/release/bundle/nsis/*.exe')) { throw 'Falta el instalador NSIS.' }
           "- Compilación Tauri + NSIS: **$duration segundos**" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Empaquetar instaladores según el modo elegido (${{ needs.validate.outputs.installer_mode }})
+        if: needs.validate.outputs.compile == 'true' && (github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true')
+        shell: pwsh
+        env:
+          INSTALLER_MODE: ${{ needs.validate.outputs.installer_mode }}
+          ETERNAL_VERSION: ${{ needs.validate.outputs.eternal_version }}
+          ETERNAL_UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          $nsisExe = Get-ChildItem 'upstream/target/release/bundle/nsis/*.exe' | Select-Object -First 1
+          if (!$nsisExe) { throw 'No se encontró el instalador NSIS generado.' }
+          $outDir = Join-Path $env:GITHUB_WORKSPACE 'dist-installers'
+          New-Item -ItemType Directory -Force $outDir | Out-Null
+
+          if ($env:INSTALLER_MODE -eq 'nsis' -or $env:INSTALLER_MODE -eq 'both') {
+            Copy-Item -LiteralPath $nsisExe.FullName -Destination (Join-Path $outDir $nsisExe.Name) -Force
+            "- Instalador clásico NSIS incluido: **$($nsisExe.Name)**" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+          if ($env:INSTALLER_MODE -eq 'sakura' -or $env:INSTALLER_MODE -eq 'both') {
+            $start = Get-Date
+            $env:ETERNAL_PAYLOAD_EXE = $nsisExe.FullName
+            $env:ETERNAL_ICON_ICO = Join-Path $env:GITHUB_WORKSPACE 'upstream/apps/app/icons/icon.ico'
+            cargo build --release --manifest-path installer-sakura/Cargo.toml
+            if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación del instalador Sakura' }
+            $sakuraBuilt = Join-Path $env:GITHUB_WORKSPACE 'installer-sakura/target/release/eternal-sakura-installer.exe'
+            if (!(Test-Path $sakuraBuilt)) { throw 'Falta el ejecutable del instalador Sakura.' }
+            $sakuraName = $nsisExe.Name -replace '-setup\.exe$', '-sakura-setup.exe'
+            if ($sakuraName -eq $nsisExe.Name) { $sakuraName = "EternalLauncher_$($env:ETERNAL_VERSION)_x64-sakura-setup.exe" }
+            Copy-Item -LiteralPath $sakuraBuilt -Destination (Join-Path $outDir $sakuraName) -Force
+            $duration = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
+            "- Instalador moderno Sakura compilado en **$duration segundos**: **$sakuraName**" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+          $finalInstallers = Get-ChildItem $outDir -Filter '*.exe'
+          if ($finalInstallers.Count -lt 1) { throw 'No se generó ningún instalador final.' }
+
       - name: Subir artefacto del instalador de Windows
         if: github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || steps.cache.outputs.cache-hit != 'true')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: EternalLauncher-${{ steps.upstream.outputs.tag }}-windows-x64
-          path: upstream/target/release/bundle/nsis/*.exe
+          path: dist-installers/*.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -374,12 +448,12 @@ jobs:
           cd release-assets
           shopt -s nullglob
           installers=( *.exe )
-          if (( ${#installers[@]} != 1 )); then
-            echo "Se esperaba exactamente un instalador de Windows; se encontraron ${#installers[@]}"
+          if (( ${#installers[@]} < 1 || ${#installers[@]} > 2 )); then
+            echo "Se esperaban entre 1 y 2 instaladores de Windows; se encontraron ${#installers[@]}"
             exit 1
           fi
-          sha256sum -- "${installers[0]}" > SHA256SUMS.txt
-          echo "Instalador y suma de comprobación preparados:"
+          sha256sum -- "${installers[@]}" > SHA256SUMS.txt
+          echo "Instaladores y suma de comprobación preparados:"
           cat SHA256SUMS.txt
 
       - name: Publicar Release experimental de GitHub
@@ -387,6 +461,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ETERNAL_VERSION: ${{ needs.validate.outputs.eternal_version }}
+          INSTALLER_MODE: ${{ needs.validate.outputs.installer_mode }}
           UPSTREAM_TAG: ${{ needs.build.outputs.upstream_tag }}
           UPSTREAM_SHA: ${{ needs.build.outputs.upstream_sha }}
           BUILD_NUMBER: ${{ github.run_number }}
@@ -400,8 +475,9 @@ jobs:
 
           Upstream Modrinth App: ${UPSTREAM_TAG} (${UPSTREAM_SHA})
           EternalLauncher patch commit: ${GITHUB_SHA}
+          Installer mode: ${INSTALLER_MODE}
 
-          Includes a Windows NSIS installer and SHA256SUMS.txt for verification.
+          Includes Windows installer(s) and SHA256SUMS.txt for verification.
 
           This is an unofficial, unsigned, customized build. Back up your Minecraft
           instances before installing. Windows SmartScreen may show a warning.
