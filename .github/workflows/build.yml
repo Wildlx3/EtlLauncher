@@ -33,8 +33,8 @@ permissions:
 # Se usa el ID aprobado de Eternal por defecto; una variable de Actions puede reemplazarlo.
 env:
   ETERNAL_DISCORD_CLIENT_ID: ${{ vars.ETERNAL_DISCORD_CLIENT_ID || '1269391023797436426' }}
-  MODRINTH_TAG: v0.25.0
-  MODRINTH_COMMIT: 6790422e4e1ecc65d579a50fd1fe8bd87890eb60
+  MODRINTH_TAG: v0.25.1
+  MODRINTH_COMMIT: 40db6f53103793ff08b8b725e09094a7091bba91
 
 concurrency:
   group: eternallauncher-${{ github.event_name }}-${{ github.ref }}

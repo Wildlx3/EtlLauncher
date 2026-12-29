@@ -68,6 +68,12 @@ class PatchedLauncher(unittest.TestCase):
         self.assertNotIn("prefetchHostingData(", app)
         self.assertNotIn("setupErrorReporting(", read(APP / "main.js"))
         self.assertIn("settings.telemetry = false", read(ROOT / "packages/app-lib/src/api/settings.rs"))
+        analytics = read(ROOT / "packages/app-lib/src/state/app_analytics.rs")
+        guard = "if installation_id.is_none() {\n        return None;\n    }"
+        self.assertIn(guard, analytics)
+        self.assertLess(analytics.index(guard), analytics.index("AppAnalytics::new("))
+        if "ModrinthCredentials::get_active" in analytics:
+            self.assertLess(analytics.index(guard), analytics.index("ModrinthCredentials::get_active"))
         self.assertIn('option_env!("ETERNAL_DISCORD_CLIENT_ID")', read(ROOT / "packages/app-lib/src/state/discord.rs"))
         self.assertIn("async function areUpdatesEnabled() {\n\treturn false", read(APP / "helpers/utils.js"))
 
