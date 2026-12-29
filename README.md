@@ -161,8 +161,13 @@ Descarga el instalador NSIS de Windows x64 de la Release que te compartieron. Co
 ### Generar el instalador con GitHub Actions
 
 1. Abre **Actions → Compilar EternalLauncher (experimental) → Run workflow**.
-2. Descarga el artefacto `EternalLauncher-vX.Y.Z-windows-x64` cuando termine correctamente.
-3. Extrae el instalador `.exe` y haz una copia de seguridad de las instancias antes de instalar.
+2. Elige el **Tipo de instalador de Windows** (`installer_mode`):
+   - **`sakura`** *(predeterminado)*: instalador moderno oscuro con tonos rosas, logo Sakura, aviso de privacidad integrado y respaldo automático al asistente clásico si falta WebView2.
+   - **`nsis`**: instalador clásico NSIS de Windows sin capa adicional.
+   - **`both`**: genera ambos instaladores (`-sakura-setup.exe` y `-setup.exe`) junto con sus sumas en `SHA256SUMS.txt`.
+   - También puedes fijar el modo predeterminado para compilaciones automáticas usando la variable de repositorio `ETERNAL_INSTALLER_MODE` (`sakura`, `nsis` o `both`).
+3. Descarga el artefacto `EternalLauncher-vX.Y.Z-windows-x64` cuando termine correctamente.
+4. Extrae el instalador `.exe` y haz una copia de seguridad de las instancias antes de instalar.
 
 Las compilaciones manuales y las de `main` usan `MODRINTH_TAG` y `MODRINTH_COMMIT`, fijados en `.github/workflows/build.yml` (actualmente Modrinth App `v0.25.1`). El resumen de Actions muestra la versión de Eternal, la base fija y, cuando se ejecuta la compilación, la versión y el commit de Modrinth realmente seleccionados. Cada seis horas, el workflow comprueba la última versión estable de Modrinth y compila el commit correspondiente si no hay una compilación en caché. Para actualizar la base de Eternal, cambia el tag y el SHA después de revisar que los parches se apliquen y probar el instalador. Las publicaciones manuales desde `main` registran el commit exacto de Modrinth y el commit de Eternal.
 
@@ -176,11 +181,12 @@ En **Run workflow**, marca **Publicar una Release experimental de GitHub tras co
 
 ### Archivos para GitHub
 
-Incluye `.github/workflows/build.yml`, `.gitignore`, `README.md`, `branding/`, `patches/`, `public-news/` y `tests/`. Esto incluye los archivos nuevos del fondo de Windows y cualquier eliminación intencional en `public-news/`. Los scripts de desarrollo de esta máquina viven en `scripts/` y Git los ignora. Publica el instalador y su SHA-256 como archivos de la Release. El acceso a una Release de un repositorio privado depende de los permisos de acceso al repositorio.
+Incluye `.github/workflows/build.yml`, `.gitignore`, `README.md`, `branding/`, `installer-sakura/`, `patches/`, `public-news/` y `tests/`. Esto incluye los archivos nuevos del fondo de Windows y cualquier eliminación intencional en `public-news/`. Los scripts de desarrollo de esta máquina viven en `scripts/` y Git los ignora. Publica el instalador y su SHA-256 como archivos de la Release. El acceso a una Release de un repositorio privado depende de los permisos de acceso al repositorio.
 
 ## Estructura
 
-- `.github/workflows/build.yml`: descarga el código oficial, aplica los parches, genera los iconos y compila NSIS.
+- `.github/workflows/build.yml`: descarga el código oficial, aplica los parches, genera los iconos y compila el instalador seleccionado (`sakura`, `nsis` o `both`).
+- `installer-sakura/`: módulo opcional del instalador moderno Sakura Glass (Rust + WebView2) que verifica por SHA-256 el paquete NSIS embebido y permite elegir carpeta o abrir el asistente clásico.
 - `patches/patch_launcher.py`: nombre del ejecutable, anuncios y actualizador.
 - `patches/brand_launcher.py`: marca interna Eternal, iconos, colores y promoción del perfil.
 - `patches/eternal_features.py`: Hosting en navegación, bienvenida editable y Discord Rich Presence.
