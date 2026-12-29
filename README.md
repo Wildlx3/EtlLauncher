@@ -2,19 +2,18 @@
 
 **EternalLauncher** es una compilación privada y no oficial de Modrinth App con parches propios. No está afiliada a Rinth, Inc. El código de Eternal se mantiene en [Wildlx3/EtlLauncher](https://github.com/Wildlx3/EtlLauncher).
 
-## Cambios en Eternal v1.2.07
+## Cambios en Eternal v1.2.08
 
-La base es [Modrinth App v0.25.0](https://github.com/modrinth/code/releases/tag/v0.25.0), fijada al [commit 6790422](https://github.com/modrinth/code/commit/6790422e4e1ecc65d579a50fd1fe8bd87890eb60).
+La base es [Modrinth App v0.25.1](https://github.com/modrinth/code/releases/tag/v0.25.1), fijada al [commit 40db6f5](https://github.com/modrinth/code/commit/40db6f53103793ff08b8b725e09094a7091bba91).
 
-- **Contenido** conserva las pestañas por tipo, los filtros independientes, los grupos personalizados y la selección múltiple. El tema distingue las filas seleccionadas y el destino al arrastrarlas.
-- **Biblioteca y Descubrir** usan las nuevas barras de búsqueda y ordenación. La biblioteca separa las instancias instaladas de las de la nube. **Quickplay** reúne servidores y mundos.
-- **Skins** conserva la búsqueda, el nuevo botón para añadir una skin y la carga de PNG por arrastre.
-- **Ajustes de instancia** incluye las herramientas de diagnóstico de Modrinth. Puedes exportar el ZIP o compartir la lista de contenido. Al copiar la lista en cualquiera de sus formatos, el launcher intenta subirla a `paste.modrinth.com` y copia el enlace. Si la subida falla, copia el texto.
-- **Apariencia** conserva la elección entre Sakura y OLED al sincronizar la cuenta o volver al modo Sistema.
+- **Ajustes de instancia** vuelve a cerrar la ventana de ajustes automáticamente después de eliminar una instancia.
+- **Traducciones y archivos** incorporan las traducciones actualizadas de Modrinth y las mejoras de extracción de archivos grandes y conflictos de archivos.
+- **Privacidad** mantiene desactivada toda la analítica opcional, incluidos los nuevos eventos de validación de sesión introducidos en Modrinth v0.25.1 (el cliente nativo de analítica nunca se inicializa).
+- **Contenido, Biblioteca, Descubrir, Skins y Apariencia** conservan todas las funciones y el pulido de Sakura/OLED de v1.2.07, además de las herramientas de diagnóstico locales y la subida opcional a `paste.modrinth.com` al copiar la lista de contenido.
 
 ## Licencia y uso de IA
 
-Los parches y el código propio de EternalLauncher se distribuyen bajo la [GNU General Public License, versión 3 únicamente (GPL-3.0-only)](LICENSE). EternalLauncher se basa en [Modrinth App](https://github.com/modrinth/code/tree/v0.25.0/apps/app), de Rinth, Inc. Los componentes de terceros conservan sus licencias y avisos, y las marcas y recursos de Modrinth están sujetos a sus [condiciones de uso](https://github.com/modrinth/code/blob/v0.25.0/COPYING.md).
+Los parches y el código propio de EternalLauncher se distribuyen bajo la [GNU General Public License, versión 3 únicamente (GPL-3.0-only)](LICENSE). EternalLauncher se basa en [Modrinth App](https://github.com/modrinth/code/tree/v0.25.1/apps/app), de Rinth, Inc. Los componentes de terceros conservan sus licencias y avisos, y las marcas y recursos de Modrinth están sujetos a sus [condiciones de uso](https://github.com/modrinth/code/blob/v0.25.1/COPYING.md).
 
 Consulta cómo se usó IA durante el desarrollo en [AI-USAGE.md](AI-USAGE.md).
 
@@ -165,11 +164,11 @@ Descarga el instalador NSIS de Windows x64 de la Release que te compartieron. Co
 2. Descarga el artefacto `EternalLauncher-vX.Y.Z-windows-x64` cuando termine correctamente.
 3. Extrae el instalador `.exe` y haz una copia de seguridad de las instancias antes de instalar.
 
-Las compilaciones manuales y las de `main` usan `MODRINTH_TAG` y `MODRINTH_COMMIT`, fijados en `.github/workflows/build.yml` (actualmente Modrinth App `v0.25.0`). El resumen de Actions muestra la versión de Eternal, la base fija y, cuando se ejecuta la compilación, la versión y el commit de Modrinth realmente seleccionados. Cada seis horas, el workflow comprueba la última versión estable de Modrinth y compila el commit correspondiente si no hay una compilación en caché. Para actualizar la base de Eternal, cambia el tag y el SHA después de revisar que los parches se apliquen y probar el instalador. Las publicaciones manuales desde `main` registran el commit exacto de Modrinth y el commit de Eternal.
+Las compilaciones manuales y las de `main` usan `MODRINTH_TAG` y `MODRINTH_COMMIT`, fijados en `.github/workflows/build.yml` (actualmente Modrinth App `v0.25.1`). El resumen de Actions muestra la versión de Eternal, la base fija y, cuando se ejecuta la compilación, la versión y el commit de Modrinth realmente seleccionados. Cada seis horas, el workflow comprueba la última versión estable de Modrinth y compila el commit correspondiente si no hay una compilación en caché. Para actualizar la base de Eternal, cambia el tag y el SHA después de revisar que los parches se apliquen y probar el instalador. Las publicaciones manuales desde `main` registran el commit exacto de Modrinth y el commit de Eternal.
 
 Todos los pull requests que activan el workflow ejecutan los siete parches y las comprobaciones de integración en Windows. Si un PR del propio repositorio cambia el commit de Modrinth, Actions también compila el instalador NSIS y comprueba que exista el archivo `.exe`. Los PR no suben instaladores ni publican Releases.
 
-Para repetir las comprobaciones de integración, aplica los parches en el orden del workflow sobre una copia limpia de Modrinth en `upstream/`. Define `ETERNAL_UPSTREAM_TAG=v0.25.0` antes de aplicar la marca y ejecuta `python tests/check_patched_launcher.py` después del último parche.
+Para repetir las comprobaciones de integración, aplica los parches en el orden del workflow sobre una copia limpia de Modrinth en `upstream/`. Define `ETERNAL_UPSTREAM_TAG=v0.25.1` antes de aplicar la marca y ejecuta `python tests/check_patched_launcher.py` después del último parche.
 
 ## Publicar una Release privada
 
@@ -197,7 +196,7 @@ Incluye `.github/workflows/build.yml`, `.gitignore`, `README.md`, `branding/`, `
 
 - El instalador usa el identificador `com.eternal.launcher` y un perfil propio. Los archivos `.mrpack` se pueden importar desde el launcher. La instalación evita registrar las asociaciones de archivos y enlaces de Modrinth en Windows.
 - No hay firma comercial: Windows podría advertir sobre aplicaciones desconocidas.
-- EternalLauncher es una distribución independiente. Para redistribuir el instalador, conserva los avisos de licencia y ofrece el código fuente correspondiente al binario, incluyendo el commit base y los parches. Verifica los derechos de redistribución del icono, las imágenes y cualquier recurso de marca incluido. [Licencia del launcher base](https://github.com/modrinth/code/blob/6790422e4e1ecc65d579a50fd1fe8bd87890eb60/apps/app/LICENSE) · [Pautas de marcas de Modrinth](https://github.com/modrinth/code/blob/6790422e4e1ecc65d579a50fd1fe8bd87890eb60/COPYING.md)
+- EternalLauncher es una distribución independiente. Para redistribuir el instalador, conserva los avisos de licencia y ofrece el código fuente correspondiente al binario, incluyendo el commit base y los parches. Verifica los derechos de redistribución del icono, las imágenes y cualquier recurso de marca incluido. [Licencia del launcher base](https://github.com/modrinth/code/blob/40db6f53103793ff08b8b725e09094a7091bba91/apps/app/LICENSE) · [Pautas de marcas de Modrinth](https://github.com/modrinth/code/blob/40db6f53103793ff08b8b725e09094a7091bba91/COPYING.md)
 - Las nuevas personalizaciones requieren verificar una compilación y su aspecto en Windows antes de considerarlas estables.
 
 
